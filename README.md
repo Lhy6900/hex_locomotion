@@ -29,7 +29,7 @@ Code base: https://github.com/leggedrobotics/legged_gym.git & https://github.com
    - Clone this repository
    - ~~`cd rl2_legged_gym && pip install -e .`~~
 
-## Usage
+### Usage
 
 1.运行DreamWaQ测试版训练程序：Run `run_dreamwaq.py`.
 
