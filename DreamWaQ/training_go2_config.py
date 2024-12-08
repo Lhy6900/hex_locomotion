@@ -1,6 +1,6 @@
 # !!!Only for Go2
-from legged_gym.envs.Go2.go2_basic_config import Go2basicCfg,BasicRunnerCfg
-import numpy as np 
+from rl2_legged_gym.envs.Go2.go2_basic_config import Go2basicCfg,BasicRunnerCfg
+import numpy as np
 
 
 class go2EnvCfg(Go2basicCfg):
@@ -11,8 +11,8 @@ class go2EnvCfg(Go2basicCfg):
         # ----------- Basic Observation ------------
         observe_vel = False
         observe_only_ang_vel = True
-        observe_contact_states = False 
-        observe_command = True 
+        observe_contact_states = False
+        observe_command = True
 
         ## 手动 gait 设定的 task, 必须 observe gait command, clock 和 giat indice 才有意义
         observe_two_prev_actions = False
@@ -26,7 +26,7 @@ class go2EnvCfg(Go2basicCfg):
         # privileged_future_horizon = 1
         priv_observe_body_velocity = True
         priv_observe_friction = False #! 1
-        priv_observe_restitution = False #! 1 
+        priv_observe_restitution = False #! 1
         priv_observe_base_mass = False #! 1
         priv_observe_com_displacement = True #! 3
         priv_observe_motor_strength = False #! 12
@@ -37,12 +37,12 @@ class go2EnvCfg(Go2basicCfg):
         # ---------- Utils ----------
         need_other_obs_state = True
 
-    class terrain(Go2basicCfg.terrain):   
+    class terrain(Go2basicCfg.terrain):
         mesh_type = 'trimesh' # "heightfield" # none, plane, heightfield or trimesh
         horizontal_scale = 0.1 # [m]
         vertical_scale = 0.005 # [m]
         border_size = 5 # [m]
-        
+
         min_init_terrain_level = 0
         max_init_terrain_level = 0
 
@@ -51,16 +51,16 @@ class go2EnvCfg(Go2basicCfg):
 
         curriculum = True # True
         selected = False # False # select a unique terrain type and pass all arguments
-        
-        measure_foot_heights = True #! 3 * 3 * 4 
 
-        estimation_height = True # CENet 估计地面高度，现阶段跑下来效果一般，提升基本不大(正常地形一样走，台阶一样难上). 
+        measure_foot_heights = True #! 3 * 3 * 4
+
+        estimation_height = True # CENet 估计地面高度，现阶段跑下来效果一般，提升基本不大(正常地形一样走，台阶一样难上).
         estimation_height_points_x = np.linspace(-0.1,0.1,2).tolist()
         estimation_height_points_y = np.linspace(-0.3,0.3,7).tolist()
 
     class commands(Go2basicCfg.commands):
         command_curriculum = False  # command curriculum现在非常简陋，谨慎和台阶一起开启
-        
+
         num_commands = 3
         lin_vel_x = [-1.0, 1.0]  # min max [m/s]
         lin_vel_y =  [-0.6, 0.6]  # min max [m/s]
@@ -77,14 +77,14 @@ class go2EnvCfg(Go2basicCfg):
         reset_stumble = False # 在一定时间以后，如果累计速度误差（奖励误差的方式计算）达到一定值，就reset
         stumble_vel_error = 0.4
         stumble_second = 5
-        
+
     class reward_scales:
         termination = -5.0
         tracking_lin_vel = 1.0
         tracking_ang_vel = 0.5
 
         lin_vel_z = -2.0
-        ang_vel_xy = -0.05 
+        ang_vel_xy = -0.05
         orientation = -0.2
         # orientation = -1
         dof_acc = -2.5e-7
@@ -93,7 +93,7 @@ class go2EnvCfg(Go2basicCfg):
         # feet_clearance = -0.01
         action_rate = -0.01
         collision = -0.1
-        
+
         # action_smoothness_1 = -0.01
         action_smoothness_2 = -0.01
 
@@ -126,7 +126,7 @@ class RunnerCfg(BasicRunnerCfg):
     class algorithm(BasicRunnerCfg.algorithm):
         vae_learning_rate = 5.e-4
         kl_weight = 1.
-        
+
     class policy:
         init_noise_std = 0.5
         actor_hidden_dims = [512, 256, 128]
@@ -135,14 +135,14 @@ class RunnerCfg(BasicRunnerCfg):
         decoder_hidden_dims = [64,128,256]
 
         num_history = 20
-        num_latent = 16 
+        num_latent = 16
         num_estimation = 3 + 14 # vel & height
         num_height_estimation = 14
         activation = 'elu'
     class runner:
         run_name = 'Test'
         experiment_name = 'DreamWaQ_V2.0'
-        
+
         num_steps_per_env = 24 # per iteration
         max_iterations = 10000 # number of policy updates
         # logging
@@ -151,14 +151,14 @@ class RunnerCfg(BasicRunnerCfg):
         resume = False
         load_run = -1 # -1 = last run
         checkpoint = -1 # -1 = last saved model
-        resume_path = None # updated from load_run and chkpt 
+        resume_path = None # updated from load_run and chkpt
 
 # NOT APPLIED YET
 class PlayEnvCfg(go2EnvCfg):
     class env(go2EnvCfg.env):
         num_envs = 50
-    
-    class terrain(go2EnvCfg.terrain):   
+
+    class terrain(go2EnvCfg.terrain):
         mesh_type = 'trimesh' # "heightfield" # none, plane, heightfield or trimesh
 
         terrain_kwargs = {'type':"random_uniform_terrain",
@@ -185,4 +185,3 @@ class PlayEnvCfg(go2EnvCfg):
         randomize_gravity = False
         push_robots = True
         randomize_lag_timesteps = True
-    

@@ -2,12 +2,12 @@ import os
 from datetime import datetime
 from isaacgym import gymapi
 from isaacgym import gymutil
-from legged_gym import LEGGED_GYM_ROOT_DIR, LEGGED_GYM_ENVS_DIR
-from legged_gym.utils.helpers import class_to_dict,update_class_from_dict,parse_sim_params,get_load_path,update_cfg_from_args,get_args
+from rl2_legged_gym import LEGGED_GYM_ROOT_DIR, LEGGED_GYM_ENV_DIR
+from rl2_legged_gym.utils.helpers import class_to_dict,update_class_from_dict,parse_sim_params,get_load_path,update_cfg_from_args,get_args
 from DreamWaQ.training_config import EnvCfg,RunnerCfg
 from DreamWaQ.runners.on_policy_runner import OnPolicyRunner
 from DreamWaQ.modules.actor_critic import ActorCritic
-from legged_gym.rl_env import ManagerBasedRLEnv
+from rl2_legged_gym.rl_env import ManagerBasedRLEnv
 import torch
 
 def launch(args, path, env_cfg, train_cfg):
@@ -15,8 +15,8 @@ def launch(args, path, env_cfg, train_cfg):
     env_cfg,_  = update_cfg_from_args(env_cfg,None,args)
     sim_params = {"sim":class_to_dict(env_cfg.sim)}
     sim_params = parse_sim_params(args, sim_params)
-    from legged_gym.envs.base.base import cfg
-    env = ManagerBasedRLEnv(cfg)
+    from rl2_legged_gym.envs import base_cfg
+    env = ManagerBasedRLEnv(base_cfg)
     log_root = os.path.join(LEGGED_GYM_ROOT_DIR, 'logs', train_cfg.runner.experiment_name)
     # log_root = os.path.join(LEGGED_GYM_ROOT_DIR,'..', 'logs', train_cfg.runner.experiment_name)
     log_dir = os.path.join(log_root, datetime.now().strftime('%b%d_%H-%M-%S') + '_' + train_cfg.runner.run_name)
