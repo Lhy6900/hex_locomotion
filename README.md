@@ -24,12 +24,12 @@ Code base: https://github.com/leggedrobotics/legged_gym.git & https://github.com
    - Download and install Isaac Gym Preview 3 (Preview 2 will not work!) from https://developer.nvidia.com/isaac-gym
    - `cd isaacgym/python && pip install -e .`
    - Try running an example `cd examples && python 1080_balls_of_solitude.py`
-   - For troubleshooting check docs `isaacgym/docs/index.html`)
+   - For troubleshooting check docs `isaacgym/docs/index.html`
 4. Install rl2_legged_gym
    - Clone this repository
    - ~~`cd rl2_legged_gym && pip install -e .`~~
 
-## Usage
+### Usage
 
 1.运行DreamWaQ测试版训练程序：Run `run_dreamwaq.py`.
 

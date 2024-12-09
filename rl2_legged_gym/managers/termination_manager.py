@@ -108,7 +108,7 @@ class TerminationManager:
         # store information
         extras = {}
         for key in self._term_done.keys():
-            extras["Episode_Termination/" + key] = torch.count_nonzero(self._term_done[key][env_ids]).item()
+            extras["Termination/" + key] = torch.count_nonzero(self._term_done[key][env_ids]).item()
             # reset episodic sum
             self._term_done[key][env_ids] = False
         self.robot_data.episode_length_buf[env_ids] *= 0

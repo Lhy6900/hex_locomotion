@@ -123,7 +123,7 @@ class SimData:
 
     up_axis_idx = 2 # 2 for z, 1 for y -> adapt gravity accordingly
     decimation = 4
-    dt = 0.02 # will be overwrite
+    dt = 0.02
 
     num_envs = 4096
     num_bodies = None # read from urdf

@@ -18,7 +18,8 @@ def RobotDataWarpper(cls):
         for term in self.robot_data_terms:
             if term.compute != None:
                 num = getattr(self, term.name)
-                term.compute(self.sim_data, self, num)
+                new = term.compute(self.sim_data, self, num)
+                setattr(self, term.name, new)
 
     cls.init_term = init
     cls.reset_term = reset

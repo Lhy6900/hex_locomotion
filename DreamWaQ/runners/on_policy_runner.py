@@ -35,10 +35,10 @@ class OnPolicyRunner:
         self.kld_loss = []
         self.step =[]
         self.cv = 1
-        self.env.num_obs = 45
-        self.env.num_privileged_obs = 17*11 + 3
-        self.env.num_actions = 12
-        self.env.num_envs = 4096
+        # self.env.num_obs = 48
+        # self.env.num_privileged_obs = 3
+        # self.env.num_actions = 13
+        # self.env.num_envs = 4096
 
         actor_critic = ActorCritic(
             self.env.num_obs,
@@ -256,7 +256,7 @@ class OnPolicyRunner:
                         ep_info[key] = ep_info[key].unsqueeze(0)
                     infotensor = torch.cat((infotensor, ep_info[key].to(self.device)))
                 value = torch.mean(infotensor)
-                self.writer.add_scalar('Episode/' + key, value, locs['it'])
+                self.writer.add_scalar(key, value, locs['it'])
                 ep_string += f"""{f'{key}:':>{pad}} {value:.4f}\n"""
                 if key == 'terrain_level':
                     terrain_level = value.item()

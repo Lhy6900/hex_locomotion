@@ -38,6 +38,8 @@ class RewardManager:
             self._episode_sums[func.__name__] = torch.zeros(sim_data.num_envs,
                                                             dtype=torch.float, device=sim_data.device)
             robot_data.reward_weight[func.__name__] = w
+        self._episode_sums["total_reward"] = torch.zeros(sim_data.num_envs,
+                                                        dtype=torch.float, device=sim_data.device)
         self._reward_buf = torch.zeros(sim_data.num_envs, dtype=torch.float, device=sim_data.device)
 
     def __str__(self) -> str:
@@ -83,6 +85,7 @@ class RewardManager:
                 self._reward_buf += value
                 # update episodic sum
                 self._episode_sums[func.__name__] += value
+                self._episode_sums["total_reward"] += value
         else:
             self._reward_buf, self._episode_sums = self.computefunc(self.sim_data, self.robot_data, self.terms)
 
@@ -107,8 +110,11 @@ class RewardManager:
             for key in self._episode_sums.keys():
                 # store information
                 # r_1 + r_2 + ... + r_n
-                episodic_sum_avg = torch.mean(self._episode_sums[key][env_ids])
-                extras["Episode_Reward/" + key] = episodic_sum_avg / self.sim_data.max_episode_length_s
+                episodic_sum_avg = torch.mean(self._episode_sums[key][env_ids] / ( \
+                                              self.robot_data.episode_length_buf[env_ids] * self.sim_data.dt))
+                tot_sum = torch.mean(self._episode_sums[key][env_ids])
+                extras["Reward_ep/" + key] = episodic_sum_avg
+                extras["Reward_tot/" + key] = tot_sum
                 # reset episodic sum
                 self._episode_sums[key][env_ids] = 0.0
         else:

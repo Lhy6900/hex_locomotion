@@ -117,3 +117,8 @@ class basic_reward:
 
     def live(sim_data:SimData, robot_data:RobotData, cfg:dict):
         return torch.ones_like(robot_data.reset_buf)
+
+    def feet_leave_ground(sim_data:SimData, robot_data:RobotData, cfg:dict):
+        contact_filt = torch.logical_or(robot_data.last_contact[:, :, 0], robot_data.last_contact[:, :, 1]).squeeze(-1)
+        leave = torch.all(contact_filt == False, dim=1)
+        return leave

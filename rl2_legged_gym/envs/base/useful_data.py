@@ -14,7 +14,8 @@ class TwoFootContact:
         return {}
 
     def compute(sim_data:SimData, robot_data:RobotData, last_contact):
-        contact = torch.norm(robot_data.contact_force[:, robot_data.feet_indices, 0:3], dim=2) > 1.
-        last_contact = last_contact[:, :, 1:] + contact.unsqueeze(-1)
+        contact = (torch.norm(robot_data.contact_force[:, robot_data.feet_indices, 0:3], dim=2) > 1.).unsqueeze(-1)
+        new_contact = torch.cat((last_contact[:, :, 1:], contact), dim=2)
+        return new_contact
 
 two_foot_contact = RobotDataTerm("last_contact", TwoFootContact.init, TwoFootContact.compute, TwoFootContact.reset)

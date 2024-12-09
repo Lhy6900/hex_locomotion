@@ -15,8 +15,15 @@ def launch(args, path, env_cfg, train_cfg):
     env_cfg,_  = update_cfg_from_args(env_cfg,None,args)
     sim_params = {"sim":class_to_dict(env_cfg.sim)}
     sim_params = parse_sim_params(args, sim_params)
-    from rl2_legged_gym.envs import base_cfg
-    env = ManagerBasedRLEnv(base_cfg)
+    if args.task == 'go1' or args.task == 'go2':
+        from rl2_legged_gym.envs import base_cfg
+        env = ManagerBasedRLEnv(base_cfg)
+    elif args.task == 'hex':
+        pass
+    elif args.task == 'ostrich':
+        from rl2_legged_gym.envs import ostrich_cfg
+        env = ManagerBasedRLEnv(ostrich_cfg)
+
     log_root = os.path.join(LEGGED_GYM_ROOT_DIR, 'logs', train_cfg.runner.experiment_name)
     # log_root = os.path.join(LEGGED_GYM_ROOT_DIR,'..', 'logs', train_cfg.runner.experiment_name)
     log_dir = os.path.join(log_root, datetime.now().strftime('%b%d_%H-%M-%S') + '_' + train_cfg.runner.run_name)
@@ -29,9 +36,6 @@ def launch(args, path, env_cfg, train_cfg):
     return env, runner ,env_cfg ,train_cfg
 
 def play(arg, path, env_cfg, train_cfg):
-
-    env_cfg.env.num_envs = min(env_cfg.env.num_envs, 25)
-
     env_cfg,_  = update_cfg_from_args(env_cfg,None,args)
     sim_params = {"sim":class_to_dict(env_cfg.sim)}
     sim_params = parse_sim_params(args, sim_params)
@@ -40,18 +44,15 @@ def play(arg, path, env_cfg, train_cfg):
 
     device = args.rl_device
     if args.task == 'go1' or args.task == 'go2':
-        env = LeggedRobot(sim_params=sim_params,
-                                        physics_engine=args.physics_engine,
-                                        sim_device=args.sim_device,
-                                        headless=args.headless,
-                                        cfg = env_cfg)
-    else:
-        env = HexMini(sim_params=sim_params,
-                                        physics_engine=args.physics_engine,
-                                        sim_device=args.sim_device,
-                                        headless=args.headless,
-                                        cfg = env_cfg)
-    env = HistoryWrapper(env)
+        from rl2_legged_gym.envs import base_cfg
+    elif args.task == 'hex':
+        pass
+    elif args.task == 'ostrich':
+        from rl2_legged_gym.envs.ostrich.base import base_cfg
+
+    base_cfg.sim_data.num_envs = min(base_cfg.sim_data.num_envs, 50)
+    env = ManagerBasedRLEnv(base_cfg)
+
     policy_cfg  = train_cfg.policy
     policy = ActorCritic(
             env.num_obs,
@@ -76,7 +77,7 @@ def play(arg, path, env_cfg, train_cfg):
 if __name__ == '__main__':
     args = get_args()
     path = "logs/DreamWaQ_V2.0/Oct23_08-17-46_Test/model_10000.pt"
-
+    print(args.task)
     env_cfg = EnvCfg()
     train_cfg = RunnerCfg()
     env, runner , env_cfg ,train_cfg = launch(args, path, env_cfg, train_cfg)

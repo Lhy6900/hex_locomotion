@@ -33,10 +33,11 @@ class basic_event:
         """
         base_init_state = robot_data.extra_gym_info["base_init_state"]
         vel_range = cfg.get("random_vel_range", 0.0)
+        init_pos_range = cfg.get("pos_range", 1.0) # when use terrain curriculum, this range should be big enough to increase trainning speed
         if sim_data.terrain.mesh_type != "plane":
             robot_data.root_state[env_ids] = base_init_state
             robot_data.root_state[env_ids, :3] += robot_data.env_origins[env_ids]
-            robot_data.root_state[env_ids, :2] += torch_rand(-1., 1., (len(env_ids), 2), device=sim_data.device) # xy position
+            robot_data.root_state[env_ids, :2] += torch_rand(-init_pos_range, init_pos_range, (len(env_ids), 2), device=sim_data.device) # xy position
         else:
             robot_data.root_state[env_ids] = base_init_state
             robot_data.root_state[env_ids, :3] += robot_data.env_origins[env_ids]
@@ -49,6 +50,8 @@ class basic_event:
         update terrain curriculum by changing the origin of the robot
         MUST BEFORE ROOT RESET!
         """
+        if not sim_data.terrain.mesh_type in ["heightfield", "trimesh"]:
+            return {}
         if not hasattr(robot_data, "terrain_levels"):
             robot_data.terrain_origins = torch.from_numpy(robot_data.terrain.env_origins).to(sim_data.device).to(torch.float)
             robot_data.terrain_levels = torch.from_numpy(robot_data.terrain.terrain_levels).to(sim_data.device).to(torch.long)

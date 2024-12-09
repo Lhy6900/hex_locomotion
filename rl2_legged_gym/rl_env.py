@@ -48,8 +48,8 @@ class ManagerBasedRLEnv:
             self.graphics_device_id = self.sim_device_id
         self.sim = self.gym.create_sim(self.sim_device_id, self.graphics_device_id, gymapi.SIM_PHYSX, self.sim_params)
         mesh_type = self.sim_data.terrain.mesh_type
-        if mesh_type in ['heightfield', 'trimesh']:
-            self.terrain: Terrain = self.cfg.terrain
+
+        self.terrain: Terrain = self.cfg.terrain
         if mesh_type=='plane':
             self._create_ground_plane()
         elif mesh_type=='heightfield':
@@ -214,7 +214,7 @@ class ManagerBasedRLEnv:
         plane_params.restitution = self.sim_data.terrain.restitution
         self.gym.add_ground(self.sim, plane_params)
         self.height_sample = torch.tensor(self.terrain.heightsamples).view(self.terrain.tot_rows,
-                                                                            self.terrain.tot_cols).to(self.device)
+                                                                            self.terrain.tot_cols).to(self.sim_data.device)
 
     def _create_heightfield(self):
         """ Adds a heightfield terrain to the simulation, sets parameters based on the cfg.
@@ -310,7 +310,7 @@ class ManagerBasedRLEnv:
             env_handle = self.gym.create_env(self.sim, env_lower, env_upper, int(np.sqrt(self.sim_data.num_envs)))
             pos = self.env_origins[i].clone()
             pos[2] += self.sim_data.init_state.pos[2]
-            if self.terrain != None:
+            if self.sim_data.terrain.mesh_type in ["heightfield", "trimesh"]:
                 pos[:2] += torch_rand(-1., 1., (2,1), device=self.sim_data.device).squeeze(1)
             start_pose.p = gymapi.Vec3(*pos)
             robot_handle = self.gym.create_actor(env_handle, self.robot_asset, start_pose, "robot", i,
@@ -442,3 +442,23 @@ class ManagerBasedRLEnv:
     # ---------- property function -----------
     def get_observations(self):
         return self.robot_data.obs
+
+    @property
+    def num_obs(self):
+        obs = self.robot_data.obs.get("obs", None)
+        num_obs = obs.shape[1]
+        return num_obs
+
+    @property
+    def num_privileged_obs(self):
+        pri_obs = self.robot_data.obs.get("privileged_obs", None)
+        num_obs = pri_obs.shape[1]
+        return num_obs
+
+    @property
+    def num_actions(self):
+        return self.sim_data.num_actions
+
+    @property
+    def num_envs(self):
+        return self.sim_data.num_envs
