@@ -75,12 +75,15 @@ class ActionManager:
             torque = self.robot_data.p_gain * self.kp * (
                     self.joint_pos_target - self.robot_data.dof_pos + self.robot_data.motor_offset) \
                     - self.robot_data.d_gain * self.kd * self.robot_data.dof_vel
+            torque = torque * self.robot_data.motor_strength
+            torque = torch.clip(torque, -self.robot_data.dof_props["effort"], self.robot_data.dof_props["effort"])
         elif self.control_type == "T":
             torque = target
+            torque = torque * self.robot_data.motor_strength
+            torque = torch.clip(torque, -self.robot_data.dof_props["effort"], self.robot_data.dof_props["effort"])
         elif self.control_type == "other":
-            torque = self.compute_func(self.sim_data, self.robot_data, target)
+            torque = self.compute_func(self.sim_data, self.robot_data, target, self.kp, self.kd)
 
-        torque = torque * self.robot_data.motor_strength
         return torque
 
     def reset(self, env_ids) -> Dict[str, torch.Tensor]:
@@ -114,12 +117,11 @@ class ActionManager:
 
         self.control_type = compute_term.control_type
         self.robot_data.lag_buffer = [torch.zeros_like(self.robot_data.action) for i in range(compute_term.lag)]
-        if compute_term.control_type == "P":
-            self.kp = self._prepare_terms_data_into_tensor(compute_term.kp, "Kp")
-            self.kd = self._prepare_terms_data_into_tensor(compute_term.kd, "Kd")
-        elif compute_term.control_type == "other":
+        self.kp = self._prepare_terms_data_into_tensor(compute_term.kp, "Kp")
+        self.kd = self._prepare_terms_data_into_tensor(compute_term.kd, "Kd")
+        if compute_term.control_type == "other":
             self.compute_func = compute_term.func
-        elif compute_term.control_type != "T":
+        elif compute_term.control_type != "T" and compute_term.control_type != "P":
             raise ValueError(f"invalid control type in ActionComputeTerm, expected P/T/other.")
 
     def _prepare_terms_data_into_tensor(self, data, term_name) -> torch.Tensor:

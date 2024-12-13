@@ -152,6 +152,7 @@ class RobotData:
         self.forward_vec = to_torch([1., 0., 0.], device=sim_data.device).repeat((sim_data.num_envs, 1))
         self.default_dof_pos = get_default_pos(gym_env, sim_data) # in size(1,num_dofs)
         self.env_origins = self.extra_gym_info["env_origins"] # in size(num_envs, 3)
+        self.dof_props = self.extra_gym_info["dof_props"] # dict:{"lower","upper","velocity","effort"}
         # get indices
         self.feet_indices = get_body_indices(gym_env, sim_data.asset.foot_name).to(sim_data.device)
         self.penalised_contact_indices = get_body_indices(gym_env, sim_data.asset.penalize_contacts_on).to(sim_data.device)

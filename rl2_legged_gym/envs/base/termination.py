@@ -24,3 +24,7 @@ class basic_termination:
         height_point, num = init_height_point([0.], [0.], sim_data)
         body_height = robot_data.root_state[:, 2] - get_height(sim_data, robot_data, height_point).squeeze(-1)
         return (body_height < terminal_body_height).squeeze(-1)
+    
+    def base_rot(sim_data:SimData, robot_data:RobotData, cfg:dict):
+        proj_vec_limit = -np.cos(cfg.get("angle", 60.) / 180 * np.pi)
+        return robot_data.projected_gravity[:,2] > proj_vec_limit

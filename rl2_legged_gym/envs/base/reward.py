@@ -43,20 +43,25 @@ class basic_reward:
         # Terminal reward / penalty
         return robot_data.reset_terminated
 
-    # def dof_pos_limits(sim_data:SimData, robot_data:RobotData, cfg:dict):
-    #     # Penalize dof positions too close to the limit
-    #     out_of_limits = -(robot_data.dof_pos - robot_data.dof_pos_limits[:, 0]).clip(max=0.) # lower limit
-    #     out_of_limits += (robot_data.dof_pos - robot_data.dof_pos_limits[:, 1]).clip(min=0.)
-    #     return torch.sum(out_of_limits, dim=1)
+    def dof_pos_limits(sim_data:SimData, robot_data:RobotData, cfg:dict):
+        # Penalize dof positions too close to the limit
+        soft_limit = cfg.get("soft_limit_offset", 0.1)
+        out_of_limits = -(robot_data.dof_pos - robot_data.dof_props["lower"] - soft_limit).clip(max=0.) # lower limit
+        out_of_limits += (robot_data.dof_pos - robot_data.dof_props["upper"] + soft_limit).clip(min=0.)
+        return torch.sum(out_of_limits, dim=1)
 
-    # def dof_vel_limits(sim_data:SimData, robot_data:RobotData, cfg:dict):
-    #     # Penalize dof velocities too close to the limit
-    #     # clip to max error = 1 rad/s per joint to avoid huge penalties
-    #     return torch.sum((torch.abs(robot_data.dof_vel) - robot_data.dof_vel_limits*robot_data.cfg.rewards.soft_dof_vel_limit).clip(min=0., max=1.), dim=1)
+    def dof_vel_limits(sim_data:SimData, robot_data:RobotData, cfg:dict):
+        # Penalize dof velocities too close to the limit
+        # clip to max error = 1 rad/s per joint to avoid huge penalties
+        soft_limit = cfg.get("soft_limit", 0.9)
+        return torch.sum((torch.abs(robot_data.dof_vel) - robot_data.dof_props["velocity"]*
+                          soft_limit).clip(min=0., max=1.), dim=1)
 
-    # def torque_limits(sim_data:SimData, robot_data:RobotData, cfg:dict):
-    #     # penalize torques too close to the limit
-    #     return torch.sum((torch.abs(robot_data.torque) - robot_data.torque_limits*robot_data.cfg.rewards.soft_torque_limit).clip(min=0.), dim=1)
+    def torque_limits(sim_data:SimData, robot_data:RobotData, cfg:dict):
+        # penalize torques too close to the limit
+        soft_limit = cfg.get("soft_limit", 0.9)
+        return torch.sum((torch.abs(robot_data.torque) - robot_data.dof_props["effort"]*
+                          soft_limit).clip(min=0.), dim=1)
 
     def tracking_lin_vel(sim_data:SimData, robot_data:RobotData, cfg:dict):
         # Tracking of linear velocity commands (xy axes)

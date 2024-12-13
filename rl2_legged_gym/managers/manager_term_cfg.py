@@ -52,7 +52,7 @@ class ActionSacleTerm:
         self.clip = clip
 
 class ActionComputeTerm:
-    def __init__(self, control_type, kp = None, kd = None, lag = 1, func = None):
+    def __init__(self, control_type, kp = 0.0, kd = 0.0, lag = 1, func = None):
         """
         Args:
             control_type: "P", "T", "other"

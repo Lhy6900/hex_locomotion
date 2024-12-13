@@ -15,7 +15,7 @@ from rl2_legged_gym.data import SimData, RobotData
 from rl2_legged_gym.rl_env_cfg import ManagerBasedRLEnvCfg
 from rl2_legged_gym.managers import RewardManager, TerminationManager, CommandManager, \
                                 EventManager, ObservationManager, ActionManager
-from rl2_legged_gym.utils import class_to_dict, torch_rand, init_height_point, get_height
+from rl2_legged_gym.utils import class_to_dict, torch_rand, get_height, prepare_props
 from rl2_legged_gym.utils.terrain import Terrain
 
 class ManagerBasedRLEnv:
@@ -86,6 +86,7 @@ class ManagerBasedRLEnv:
         extra_gym_info["base_init_state"] = self.base_init_state
         extra_gym_info["env_origins"] = self.env_origins
         extra_gym_info["height_sample"] = self.height_sample
+        extra_gym_info["dof_props"] = prepare_props(self.dof_props_asset, self.sim_data.device)
         if hasattr(self, "terrain"):
             extra_gym_info["terrain"] = self.terrain
         self.robot_data = RobotData(self.sim_data, gym_tensor, gym_env, extra_gym_info, robot_data_terms)
@@ -99,12 +100,7 @@ class ManagerBasedRLEnv:
         self.action_manager = ActionManager(self.cfg.action, self.sim_data, self.robot_data)
         self.reward_manager = RewardManager(self.cfg.reward, self.sim_data, self.robot_data)
         if self.cfg.print_manager:
-            print("[INFO] event Manager: ", self.event_manager)
-            print("[INFO] termination Manager: ", self.termination_manager)
-            print("[INFO] command Manager: ", self.command_manager)
-            print("[INFO] observation Manager: ", self.obs_manager)
-            print("[INFO] action Manager: ", self.action_manager)
-            print("[INFO] Reward Manager: ", self.reward_manager)
+            print(self.manager_info)
         # apply startup term in event manager
         self.event_manager.apply_startup_terms()
 
@@ -168,9 +164,9 @@ class ManagerBasedRLEnv:
         # compute observations
         self.robot_data.obs = self.obs_manager.compute()# note: done after reset to get the correct observations for reset envs
         # post perpare quantities
-        self.robot_data.last_action[:] = self.robot_data.action[:]
-        self.robot_data.last_dof_vel[:] = self.robot_data.dof_vel[:]
-        self.robot_data.last_root_vel[:] = self.robot_data.root_state[:, 7:13]
+        self.robot_data.last_action[:] = self.robot_data.action[:].clone()
+        self.robot_data.last_dof_vel[:] = self.robot_data.dof_vel[:].clone()
+        self.robot_data.last_root_vel[:] = self.robot_data.root_state[:, 7:13].clone()
         # self._draw_debug_vis()
         return self.robot_data.obs, self.reward_buf, self.robot_data.reset_buf, self.robot_data.extras
 
@@ -284,6 +280,7 @@ class ManagerBasedRLEnv:
         self.robot_asset = self.gym.load_asset(self.sim, asset_root, asset_file, asset_options)
         self.num_dofs = self.gym.get_asset_dof_count(self.robot_asset)
         self.num_bodies = self.gym.get_asset_rigid_body_count(self.robot_asset)
+        self.dof_props_asset = self.gym.get_asset_dof_properties(self.robot_asset)
 
         self.sim_data.num_dofs = self.num_dofs
         self.sim_data.num_bodies = self.num_bodies
@@ -462,3 +459,14 @@ class ManagerBasedRLEnv:
     @property
     def num_envs(self):
         return self.sim_data.num_envs
+
+    @property
+    def manager_info(self):
+        info = ""
+        info += "[INFO] event Manager: " + self.event_manager.__str__()
+        info += "[INFO] termination Manager: " + self.termination_manager.__str__()
+        info += "[INFO] command Manager: " + self.command_manager.__str__()
+        info += "[INFO] observation Manager: " + self.obs_manager.__str__()
+        info += "[INFO] action Manager: " + self.action_manager.__str__()
+        info += "[INFO] Reward Manager: " + self.reward_manager.__str__()
+        return info

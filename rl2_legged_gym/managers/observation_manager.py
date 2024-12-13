@@ -151,5 +151,7 @@ class ObservationManager:
         terms = []
         for name in members:
             term = getattr(group, name)
+            if torch.is_tensor(term.scale):
+                term.scale = term.scale.to(self.sim_data.device)
             terms.append(term)
         return terms

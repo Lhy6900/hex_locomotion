@@ -540,13 +540,13 @@ class BasicRunnerCfg:
         contrastive_loss_coef = 1.0
         use_clipped_value_loss = True
         clip_param = 0.2
-        entropy_coef = 0.008
+        entropy_coef = 0.015
         num_learning_epochs = 5
         num_mini_batches = 4  # mini batch size = num_envs*nsteps / nminibatches
         learning_rate = 1.e-3 # 5.e-4
         adaptation_module_learning_rate = 5.e-4
         num_adaptation_module_substeps = 5
-        schedule = 'fixed'  # could be adaptive, fixed
+        schedule = 'adaptive'  # could be adaptive, fixed
         gamma = 0.99
         lam = 0.95
         desired_kl = 0.02
@@ -715,7 +715,7 @@ class RunnerCfg(BasicRunnerCfg):
         run_name = 'Test'
         experiment_name = 'DreamWaQ_V2.0'
 
-        num_steps_per_env = 45 # per iteration
+        num_steps_per_env = 24 # per iteration
         max_iterations = 10000 # number of policy updates
         # logging
         save_interval = 1000 # check for potential saves every this many iterations

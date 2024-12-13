@@ -29,6 +29,14 @@ def get_default_pos(gym_env, sim_data):
         default_dof_pos[i] = angle
     return default_dof_pos.unsqueeze(0)
 
+def prepare_props(props:dict, device):
+    dof_props = dict()
+    dof_props["upper"] = torch.from_numpy(props["upper"]).to(device)
+    dof_props["lower"] = torch.from_numpy(props["lower"]).to(device)
+    dof_props["velocity"] = torch.from_numpy(props["velocity"]).to(device)
+    dof_props["effort"] = torch.from_numpy(props["effort"]).to(device)
+    return dof_props
+
 def init_height_point(points_x, points_y, sim_data):
     """ Returns points at which the height measurments are sampled (in base frame)
 

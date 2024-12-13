@@ -57,6 +57,7 @@ class Terrain:
         self.tot_rows = int(cfg.num_rows * self.length_per_env_pixels) + 2 * self.border
 
         self.height_field_raw = np.zeros((self.tot_rows , self.tot_cols), dtype=np.int16)
+        self.heightsamples = self.height_field_raw
 
         if self.type in ["none", 'plane']:
             return
@@ -73,7 +74,6 @@ class Terrain:
         else:
             self.randomized_terrain()
 
-        self.heightsamples = self.height_field_raw
         if self.type=="trimesh":
             self.vertices, self.triangles = terrain_utils.convert_heightfield_to_trimesh(   self.height_field_raw,
                                                                                             self.cfg.horizontal_scale,

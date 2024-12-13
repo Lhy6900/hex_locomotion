@@ -1,6 +1,7 @@
 import torch
 import numpy as np
 from rl2_legged_gym.data import SimData, RobotData
+from rl2_legged_gym.utils import init_height_point, get_height
 
 class basic_obs:
     def base_ang_vel(sim_data:SimData, robot_data:RobotData, cfg:dict):
@@ -8,6 +9,10 @@ class basic_obs:
 
     def base_lin_vel(sim_data:SimData, robot_data:RobotData, cfg:dict):
         return robot_data.base_lin_vel
+    
+    def base_height(sim_data:SimData, robot_data:RobotData, cfg:dict):
+        height_point, num = init_height_point([0.], [0.], sim_data)
+        return robot_data.root_state[:, 2] - get_height(sim_data, robot_data, height_point).squeeze(-1)
 
     def projected_gravity(sim_data:SimData, robot_data:RobotData, cfg:dict):
         return robot_data.projected_gravity
@@ -55,7 +60,7 @@ class basic_obs:
             robot_data.obs_his = torch.zeros(sim_data.num_envs, num_his, num_obs, dtype=torch.float,
                                                 device=sim_data.device, requires_grad=False)
         if "obs" in robot_data.obs:
-            last_obs = robot_data.obs["obs"]
+            last_obs = robot_data.obs["obs"].clone()
         else:
             last_obs = torch.zeros(sim_data.num_envs, num_obs, dtype=torch.float,
                                     device=sim_data.device, requires_grad=False)
