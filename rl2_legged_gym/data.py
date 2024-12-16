@@ -117,7 +117,7 @@ class SimData:
         }
 
     device = "cuda:0"
-    sim_device_id = 0
+    sim_device_id = 0 # read from device
 
     headless = False
 

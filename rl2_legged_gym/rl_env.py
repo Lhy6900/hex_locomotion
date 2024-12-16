@@ -20,7 +20,7 @@ from rl2_legged_gym.utils.terrain import Terrain
 
 class ManagerBasedRLEnv:
     """Based simulation environment for legged robot in Isaac Gym.
-    
+
     Terminology Clarification:
         env: in isaac gym's api, env refers to one copy of simulation. Here, env typically may also refer to the whole simulation environment.
         actor: a single or multiple rigid body in one env, typically one robot. Don't confuse it with the actor-critic algorithm.
@@ -45,7 +45,7 @@ class ManagerBasedRLEnv:
 
     def create_sim(self):
         """Create simulation (including actors and environments) with specific simulation settings.
-        
+
         """
         self.sim_data.sim.dt = self.sim_data.dt / self.sim_data.decimation
         sim_cfg = {"sim":class_to_dict(self.sim_data.sim)}
@@ -449,7 +449,7 @@ class ManagerBasedRLEnv:
             'a':    move sideways, typically left
         """
         if self.sim_data.headless == False:
-            print("Set Headless")
+            print("Enable viewer")
             # subscribe to keyboard shortcuts
             self.viewer = self.gym.create_viewer(
                 self.sim, gymapi.CameraProperties())
