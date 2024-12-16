@@ -19,6 +19,13 @@ from rl2_legged_gym.utils import class_to_dict, torch_rand, get_height, prepare_
 from rl2_legged_gym.utils.terrain import Terrain
 
 class ManagerBasedRLEnv:
+    """Based simulation environment for legged robot in Isaac Gym.
+    
+    Terminology Clarification:
+        env: in isaac gym's api, env refers to one copy of simulation. Here, env typically may also refer to the whole simulation environment.
+        actor: a single or multiple rigid body in one env, typically one robot. Don't confuse it with the actor-critic algorithm.
+        asset: a template for creating actors.
+    """
     def __init__(self, cfg: ManagerBasedRLEnvCfg):
         self.cfg = cfg
         self.sim_data = cfg.sim_data
@@ -26,7 +33,7 @@ class ManagerBasedRLEnv:
         self.create_sim()
         self.enable_viewer_sync = True
         self.viewer = None
-        self.gym.prepare_sim(self.sim)
+        self.gym.prepare_sim(self.sim)      # prepare simulation buffers and tensor storage for gym
         self.prepare_viewer_keyboard()
         if not self.sim_data.headless:
             self._set_camera(self.sim_data.viewer.pos, self.sim_data.viewer.lookat)
@@ -37,6 +44,9 @@ class ManagerBasedRLEnv:
         self.reset(torch.arange(0, self.sim_data.num_envs, device=self.sim_data.device))
 
     def create_sim(self):
+        """Create simulation (including actors and environments) with specific simulation settings.
+        
+        """
         self.sim_data.sim.dt = self.sim_data.dt / self.sim_data.decimation
         sim_cfg = {"sim":class_to_dict(self.sim_data.sim)}
         self.sim_params = gymapi.SimParams()
@@ -93,6 +103,8 @@ class ManagerBasedRLEnv:
         self.robot_data.init_term()
 
     def _load_manager(self):
+        """Load all the managers from config and perform startup terms.
+        """
         self.event_manager = EventManager(self.cfg.event, self.sim_data, self.robot_data)
         self.termination_manager = TerminationManager(self.cfg.termination, self.sim_data, self.robot_data)
         self.command_manager = CommandManager(self.cfg.command, self.sim_data, self.robot_data)
@@ -163,7 +175,7 @@ class ManagerBasedRLEnv:
         self.event_manager.apply()
         # compute observations
         self.robot_data.obs = self.obs_manager.compute()# note: done after reset to get the correct observations for reset envs
-        # post perpare quantities
+        # post prepared quantities
         self.robot_data.last_action[:] = self.robot_data.action[:].clone()
         self.robot_data.last_dof_vel[:] = self.robot_data.dof_vel[:].clone()
         self.robot_data.last_root_vel[:] = self.robot_data.root_state[:, 7:13].clone()
@@ -258,6 +270,10 @@ class ManagerBasedRLEnv:
                 2.2 calls DOF and Rigid shape properties callbacks,
                 2.3 create actor with these properties and add them to the env
              3. Store indices of different bodies of the robot
+
+        Important Attribute:
+            self.envs: list of handles of environments
+            self.actor_handles: list of handles of robots
         """
         asset_path = self.sim_data.asset.file
         asset_root = os.path.dirname(asset_path)
@@ -278,9 +294,9 @@ class ManagerBasedRLEnv:
         asset_options.disable_gravity = self.sim_data.asset.disable_gravity
 
         self.robot_asset = self.gym.load_asset(self.sim, asset_root, asset_file, asset_options)
-        self.num_dofs = self.gym.get_asset_dof_count(self.robot_asset)
-        self.num_bodies = self.gym.get_asset_rigid_body_count(self.robot_asset)
-        self.dof_props_asset = self.gym.get_asset_dof_properties(self.robot_asset)
+        self.num_dofs = self.gym.get_asset_dof_count(self.robot_asset)      # dof of one robot
+        self.num_bodies = self.gym.get_asset_rigid_body_count(self.robot_asset) # bodies of one robot
+        self.dof_props_asset = self.gym.get_asset_dof_properties(self.robot_asset) # array of DOF properties of one robot
 
         self.sim_data.num_dofs = self.num_dofs
         self.sim_data.num_bodies = self.num_bodies
@@ -361,6 +377,11 @@ class ManagerBasedRLEnv:
 
     # ---------- viewer function ----------
     def render_gui(self, sync_frame_time=True):
+        """Render Graphics viewer and handle user (keyboard) callbacks.
+
+        Args:
+            sync_frame_time (bool, optional): Whether to throttle simulation speed to real time.. Defaults to True.
+        """
         if self.viewer:
             # check for window closed
             if self.gym.query_viewer_has_closed(self.viewer):
@@ -408,6 +429,25 @@ class ManagerBasedRLEnv:
                 self.gym.poll_viewer_events(self.viewer)
 
     def prepare_viewer_keyboard(self):
+        """Set keyboard callback to adjust simulation when enable.
+
+        Attribute:
+            theta:  the horizonal rotate angle
+            camera_direction:   orientation of camera's lookat in WORLD frame
+            camera_direction2:  orientation of camera's side in WORLD frame
+            camera_pos:     camera's position
+            camera_lookat:  camera's target position
+        Keyboard Callback:
+            'Esc':  exit the program
+            'v':    toggle between viewer sync
+            'r':    NOT_IMPLEMENT
+            'w':    move forward in camera direction
+            's':    move backward in camera direction
+            'e':    rotate counterclockwise from z+axis
+            'q':    rotate clockwise from z+axis
+            'd':    move sideways, typically right
+            'a':    move sideways, typically left
+        """
         if self.sim_data.headless == False:
             print("Set Headless")
             # subscribe to keyboard shortcuts

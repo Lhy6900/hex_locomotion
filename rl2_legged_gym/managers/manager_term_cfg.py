@@ -57,7 +57,7 @@ class ActionComputeTerm:
         Args:
             control_type: "P", "T", "other"
             kp,kd: needed when "P"
-            lag: length of lag buffer, lagtime = length * dt / decimation
+            lag: length of lag buffer, lagtime = length * SimData.dt / decimation
             func: needed when "other". Func's args: (sim_data, robot_data, action_scaled). return torques: torch.Tensor
         """
         self.control_type = control_type

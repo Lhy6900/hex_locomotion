@@ -79,7 +79,7 @@ class SimData:
         terminate_after_contacts_on = ["base","hip"]
         disable_gravity = False
         collapse_fixed_joints = True # merge bodies connected by fixed joints. Specific fixed joints can be kept by adding " <... dont_collapse="true">
-        fix_base_link = False # fixe the base of the robot
+        fix_base_link = False # fix the base of the robot
         default_dof_drive_mode = 3 # see GymDofDriveModeFlags (0 is none, 1 is pos tgt, 2 is vel tgt, 3 effort)
         self_collisions = 1 # 1 to disable, 0 to enable...bitwise filter
         replace_cylinder_with_capsule = True # replace collision cylinders with capsules, leads to faster/more stable simulation
@@ -126,8 +126,8 @@ class SimData:
     dt = 0.02
 
     num_envs = 4096
-    num_bodies = None # read from urdf
-    num_dofs = None # read from urdf
+    num_bodies = None # read from urdf, number of bodies of one robot
+    num_dofs = None # read from urdf, dof of one robot
     num_actions = 12
     max_episode_length_s = 20
 

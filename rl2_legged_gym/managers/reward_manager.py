@@ -113,8 +113,8 @@ class RewardManager:
                 episodic_sum_avg = torch.mean(self._episode_sums[key][env_ids] / ( \
                                               self.robot_data.episode_length_buf[env_ids] * self.sim_data.dt))
                 tot_sum = torch.mean(self._episode_sums[key][env_ids])
-                extras["Reward_ep/" + key] = episodic_sum_avg
-                extras["Reward_tot/" + key] = tot_sum
+                extras["Reward_ep/" + key] = episodic_sum_avg   # average reward per time unit per env
+                extras["Reward_tot/" + key] = tot_sum           # average reward per env's life
                 # reset episodic sum
                 self._episode_sums[key][env_ids] = 0.0
         else:

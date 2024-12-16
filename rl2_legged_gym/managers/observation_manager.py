@@ -81,11 +81,10 @@ class ObservationManager:
         # otherwise return a dict with observations of all groups
         return obs_buffer
 
-    def compute_group(self, terms, concatenated):
+    def compute_group(self, terms, concatenated): 
         """Computes the observations for a given group.
 
         The following steps are performed for each observation term:
-
         1. Compute observation term by calling the function
         2. Apply corruption/noise model based on :attr:`ObservationTermCfg.noise`
         3. Apply clipping based on :attr:`ObservationTermCfg.clip`
@@ -95,6 +94,14 @@ class ObservationManager:
         as it truly exists in the real world. If the noise is applied after clipping or scaling, the noise
         could be artificially constrained or amplified, which might misrepresent how noise naturally occurs
         in the data.
+
+        Args:
+            terms (list of ObservationTerm): list of observation term to compute of a group
+            concatenated (bool): whether to concatenate observation term into torch.Tensor
+
+        Returns:
+            torch.Tensor: if :var:`concatenate` is True
+            dictionary: if :var:`concatenate` is False
         """
         obs = dict()
         term: ObservationTerm

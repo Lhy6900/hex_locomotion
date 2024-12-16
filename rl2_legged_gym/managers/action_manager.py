@@ -9,13 +9,13 @@ class ActionManager:
     """Base class for action terms.
 
     The action term is responsible for processing the raw actions sent to the environment
-    and applying them to the asset managed by the term. The action term is comprised of two
+    and applying them to the actor managed by the term. The action term is comprised of two
     operations:
 
     * Processing of actions: This operation is performed once per **environment step** and
       is responsible for pre-processing the raw actions sent to the environment.
     * Applying actions: This operation is performed once per **simulation step** and is
-      responsible for applying the processed actions to the asset managed by the term.
+      responsible for applying the processed actions to the actors managed by the term.
     """
 
     def __init__(self, cfg, sim_data: SimData, robot_data: RobotData):
@@ -58,7 +58,17 @@ class ActionManager:
         return msg
 
     def process_action(self, action: torch.Tensor):
-        # return cliped action
+        """Process the action from policy, before calculating torque.
+
+        Args:
+            action (torch.Tensor): action output from policy network. (num_envs x num_actions)
+
+        Raises:
+            ValueError: unexpected action shape
+
+        Returns:
+            torch.Tensor: clipped action according to clip_params
+        """
         # scale is not applied here because the cliped action is observation
         if action.shape[1] == self.sim_data.num_actions:
             action_cliped = torch.clip(action, -self.clip_params, self.clip_params)
@@ -67,11 +77,24 @@ class ActionManager:
         return action_cliped
 
     def compute_torque(self, action: torch.Tensor):
+        """Compute expected torque to exert on the controllable DOFs. This mimics the behaviour of motors.
+        
+        control_type:
+            P: kp * delta_p + kd * (0 - v)
+            T: lagged action
+            other: custom compute_func() 
+
+        Args:
+            action (torch.Tensor): processed action from policy
+
+        Returns:
+            torch.Tensor: torque
+        """
         action_scaled = action * self.action_scale
         self.robot_data.lag_buffer = self.robot_data.lag_buffer[1:] + [action_scaled.clone()]
         target = self.robot_data.lag_buffer[0]
         if self.control_type == "P":
-            self.joint_pos_target = target + self.robot_data.default_dof_pos
+            self.joint_pos_target = target + self.robot_data.default_dof_pos    # use broadcast implicitly
             torque = self.robot_data.p_gain * self.kp * (
                     self.joint_pos_target - self.robot_data.dof_pos + self.robot_data.motor_offset) \
                     - self.robot_data.d_gain * self.kd * self.robot_data.dof_vel

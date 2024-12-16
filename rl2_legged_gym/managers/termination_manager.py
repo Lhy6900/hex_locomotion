@@ -10,7 +10,7 @@ class TerminationManager:
 
     The termination manager computes the termination signal (also called dones) as a combination
     of termination terms. Each termination term is a function which returns a boolean tensor of shape
-    (num_envs,). The termination managercomputes the termination signal as the union (logical or)
+    (num_envs,). The termination manager computes the termination signal as the union (logical or)
     of all the termination terms.
 
     * **Time-out**: This signal is set to true if the environment has ended naturally after an externally defined condition.

@@ -46,6 +46,13 @@ obs_dict, rewards, dones, info = env.step(action)
 
 3.创建新的cfg：请参考`rl2_legged_gym/envs/base/base.py`
 
+## Other
+### About the docstring in Python
+There are several docstring formats to document python code, including [Google](https://sphinxcontrib-napoleon.readthedocs.io/en/latest/example_google.html), [Numpy](http://sphinxcontrib-napoleon.readthedocs.io/en/latest/example_numpy.html#example-numpy), and [Sphinx](https://sphinx-rtd-tutorial.readthedocs.io/en/latest/docstrings.html#docstrings-in-vs-code).
+For now, docstring of the code use the Google style.
+
+If you want to add more comments, it is a good idea to follow the same style.
+
 ## Contributing
 
 代码目前还在测试中，如果有bug欢迎及时反馈！
