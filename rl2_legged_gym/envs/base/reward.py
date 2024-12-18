@@ -2,43 +2,6 @@ import torch
 import numpy as np
 from rl2_legged_gym.data import SimData, RobotData
 
-
-def reward_curriculum_learning(func):
-    def wrapper(sim_data: SimData, robot_data: RobotData, cfg: dict):
-        """
-        cfg，原本是一个dict，只存了1个sigma，现在应该是一个字典，存了一群sigma，案例如下：
-        cfg的key是lin_vel_error的范围，value是sigma的值，我举个例子：
-        {
-        100: 0.5,
-        50: 0.75,
-        25: 1,
-        }
-        如果lin_vel_error在100以外，sigma=0.5，也就是误差越大，reward越小；如果在25以内，sigma=1，也就是误差越小，reward越大
-        注意，以上的规律应该是自己定义的，必须更改，上面只是一个例子
-        """
-        # 简便起见，这里我直接赋值了
-        cfg = {
-            100: 0.5,
-            50: 0.75,
-            25: 1,
-        }
-        # 此处是修改的地方，在使用前务必定义reward_curriculum_learning中sigma的变化规则
-        lin_vel_error = torch.sum(torch.square(robot_data.command[:, :2] - robot_data.base_lin_vel[:, :2]),
-                                  dim=1)  # 为什么要在这里重新算一遍，因为：1.我不想改变原始的tracking_lin_vel这个函数 2.需要用error来决定sigma的值
-        sorted_keys = sorted(cfg.keys(), reverse=False)  # 从小到大排列
-        for key in sorted_keys:
-            if torch.mean(lin_vel_error).item() < key:
-                sigma = cfg[key]
-                break
-        else:
-            sigma = cfg[sorted_keys[-1]]
-            # 这里表示的是，如果lin_vel_error都大于最大的key，那么sigma就等于error为100时候的情况
-
-        return func(sim_data, robot_data, sigma)
-
-    return wrapper
-
-
 class basic_reward:
     def lin_vel_z(sim_data: SimData, robot_data: RobotData, cfg: dict):
         # Penalize z axis base linear velocity
@@ -102,25 +65,11 @@ class basic_reward:
         return torch.sum((torch.abs(robot_data.torque) - robot_data.dof_props["effort"] *
                           soft_limit).clip(min=0.), dim=1)
 
-    # def tracking_lin_vel(sim_data:SimData, robot_data:RobotData, cfg:dict):
-    #     # Tracking of linear velocity commands (xy axes)
-    #     lin_vel_error = torch.sum(torch.square(robot_data.command[:, :2] - robot_data.base_lin_vel[:, :2]), dim=1)
-    #     sigma = cfg.get("sigma", 0.25)
-    #     return torch.exp(-lin_vel_error/sigma)
-
-    @reward_curriculum_learning
-    def tracking_lin_vel(sim_data: SimData, robot_data: RobotData, sigma: float):
-        """
-        这是一个reward_curriculum_learning的example,
-        原始的输入为：sim_data: SimData, robot_data: RobotData, cfg: dict，
-        修改为sim_data: SimData, robot_data: RobotData, sigma，
-        因为reward_curriculum_learning的想法就是sigma是一个变量，随着训练的进行，sigma的值发生变化
-        因此使用修饰器来动态改变sigma的值，修饰器的定义见最上方
-        """
+    def tracking_lin_vel(sim_data:SimData, robot_data:RobotData, cfg:dict):
         # Tracking of linear velocity commands (xy axes)
         lin_vel_error = torch.sum(torch.square(robot_data.command[:, :2] - robot_data.base_lin_vel[:, :2]), dim=1)
-        # sigma = cfg.get("sigma", 0.25)
-        return torch.exp(-lin_vel_error / sigma)
+        sigma = cfg.get("sigma", 0.25)
+        return torch.exp(-lin_vel_error/sigma)
 
     def tracking_ang_vel(sim_data: SimData, robot_data: RobotData, cfg: dict):
         # Tracking of angular velocity commands (yaw)
