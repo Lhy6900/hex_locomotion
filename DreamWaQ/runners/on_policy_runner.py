@@ -12,6 +12,7 @@ from DreamWaQ.utils import VecEnv
 from DreamWaQ.training_config import RunnerCfg
 
 import matplotlib.pyplot as plt
+from rl2_legged_gym.utils import class_to_dict
 
 class OnPolicyRunner:
     def __init__(
@@ -53,6 +54,7 @@ class OnPolicyRunner:
             self.policy_cfg.encoder_hidden_dims,
             self.policy_cfg.decoder_hidden_dims,
         ).to(self.device)
+        self.policy = actor_critic
 
         self.alg = PPO(
             actor_critic, cfg=self.ppo_cfg, device=self.device
@@ -196,6 +198,12 @@ class OnPolicyRunner:
                         "model_{}.pt".format(it),
                     )
                 )
+            if self.cfg.record_interval > 1 and it % self.cfg.record_interval == 0:
+                self.env.record(
+                    os.path.join(self.log_dir,"video"),
+                    f"{it}epoch",
+                    100
+                )
             ep_infos.clear()
 
         self.current_learning_iteration += num_learning_iterations
@@ -210,16 +218,15 @@ class OnPolicyRunner:
 
     def save_cfg(self):
         # 保存训练使用的cfg参数
-        # env_cfg_dict = class_to_dict(self.env.cfg) if type(self.env.cfg) is not dict else self.env.cfg
-        # train_cfg_dict = class_to_dict(self.train_cfg) if type(self.train_cfg) is not dict else self.train_cfg
-        # env_cfg_json = json.dumps(env_cfg_dict, sort_keys=False, indent=4, separators=(',',':'),cls=NumpyEncoder)
-        # train_cfg_json = json.dumps(train_cfg_dict, sort_keys=False, indent=4, separators=(',',':'),cls=NumpyEncoder)
-        # if not os.path.exists(self.log_dir):
-        #     os.makedirs(self.log_dir)
-        # with open(os.path.join(self.log_dir, "env_cfg.json"), 'w') as f:
-        #     f.write(env_cfg_json)
-        # with open(os.path.join(self.log_dir, "train_cfg.json"), 'w') as f:
-        #     f.write(train_cfg_json)
+        env_cfg_str = self.env.manager_info
+        train_cfg_dict = class_to_dict(self.train_cfg) if type(self.train_cfg) is not dict else self.train_cfg
+        train_cfg_json = json.dumps(train_cfg_dict, sort_keys=False, indent=4, separators=(',',':'))
+        if not os.path.exists(self.log_dir):
+            os.makedirs(self.log_dir)
+        with open(os.path.join(self.log_dir, "env_cfg.txt"), 'w') as f:
+            f.write(env_cfg_str)
+        with open(os.path.join(self.log_dir, "train_cfg.json"), 'w') as f:
+            f.write(train_cfg_json)
         pass
 
     def save(self, path, infos=None):
@@ -250,11 +257,12 @@ class OnPolicyRunner:
                 infotensor = torch.tensor([], device=self.device)
                 for ep_info in locs['ep_infos']:
                     # handle scalar and zero dimensional tensor infos
-                    if not isinstance(ep_info[key], torch.Tensor):
-                        ep_info[key] = torch.Tensor([ep_info[key]])
-                    if len(ep_info[key].shape) == 0:
-                        ep_info[key] = ep_info[key].unsqueeze(0)
-                    infotensor = torch.cat((infotensor, ep_info[key].to(self.device)))
+                    if ep_info:
+                        if not isinstance(ep_info[key], torch.Tensor):
+                            ep_info[key] = torch.Tensor([ep_info[key]])
+                        if len(ep_info[key].shape) == 0:
+                            ep_info[key] = ep_info[key].unsqueeze(0)
+                        infotensor = torch.cat((infotensor, ep_info[key].to(self.device)))
                 value = torch.mean(infotensor)
                 self.writer.add_scalar(key, value, locs['it'])
                 ep_string += f"""{f'{key}:':>{pad}} {value:.4f}\n"""

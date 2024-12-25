@@ -32,3 +32,4 @@ from .math import *
 from .helpers import class_to_dict, get_load_path, get_args, export_policy_as_jit, set_seed, update_class_from_dict
 from .logger import Logger
 from .env_helper import get_body_indices, get_default_pos, init_height_point, get_height, prepare_props
+from .video_record import VideoRecord

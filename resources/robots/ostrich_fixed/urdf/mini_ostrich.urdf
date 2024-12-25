@@ -32,7 +32,7 @@
     </collision>
   </link>
   <joint name="joint_fixed_world" type="floating">
-    <origin rpy="0 0 0" xyz="0 0 0s"/>
+    <origin rpy="0 0 3.14" xyz="0 0 0s"/>
     <parent link="world"/>
     <child link="link_trunk"/>
   </joint>

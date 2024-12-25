@@ -31,6 +31,7 @@ class Logger:
     def plot_states(self):
         self.plot_process = Process(target=self._plot)
         self.plot_process.start()
+        # self._plot()
 
     def _plot(self):
         nb_rows = 3
@@ -43,45 +44,40 @@ class Logger:
         # plot joint targets and measured positions
         a = axs[1, 0]
         if log["dof_pos"]: a.plot(time, log["dof_pos"], label='measured')
-        if log["dof_pos_target"]: a.plot(time, log["dof_pos_target"], label='target')
         a.set(xlabel='time [s]', ylabel='Position [rad]', title='DOF Position')
         a.legend()
         # plot joint velocity
         a = axs[1, 1]
         if log["dof_vel"]: a.plot(time, log["dof_vel"], label='measured')
-        if log["dof_vel_target"]: a.plot(time, log["dof_vel_target"], label='target')
         a.set(xlabel='time [s]', ylabel='Velocity [rad/s]', title='Joint Velocity')
         a.legend()
         # plot base vel x
         a = axs[0, 0]
-        if log["base_vel_x"]: a.plot(time, log["base_vel_x"], label='measured')
-        if log["command_x"]: a.plot(time, log["command_x"], label='commanded')
+        if log["base_lin_vel"]: a.plot(time, [arr[0] for arr in log["base_lin_vel"]], label='measured')
+        if log["command"]: a.plot(time, [arr[0] for arr in log["command"]], label='commanded')
         a.set(xlabel='time [s]', ylabel='base lin vel [m/s]', title='Base velocity x')
         a.legend()
         # plot base vel y
         a = axs[0, 1]
-        if log["base_vel_y"]: a.plot(time, log["base_vel_y"], label='measured')
-        if log["command_y"]: a.plot(time, log["command_y"], label='commanded')
+        if log["base_lin_vel"]: a.plot(time, [arr[1] for arr in log["base_lin_vel"]], label='measured')
+        if log["command"]: a.plot(time, [arr[1] for arr in log["command"]], label='commanded')
         a.set(xlabel='time [s]', ylabel='base lin vel [m/s]', title='Base velocity y')
         a.legend()
         # plot base vel yaw
         a = axs[0, 2]
-        if log["base_vel_yaw"]: a.plot(time, log["base_vel_yaw"], label='measured')
-        if log["command_yaw"]: a.plot(time, log["command_yaw"], label='commanded')
+        if log["base_ang_vel"]: a.plot(time, [arr[2] for arr in log["base_ang_vel"]], label='measured')
+        if log["command"]: a.plot(time, [arr[2] for arr in log["command"]], label='commanded')
         a.set(xlabel='time [s]', ylabel='base ang vel [rad/s]', title='Base velocity yaw')
+        a.legend()
+        # plot base vel yaw
+        a = axs[2, 0]
+        if log["gravity_vec"]: a.plot(time, log["gravity_vec"], label='measured')
+        a.set(xlabel='time [s]', ylabel='gravity_projection', title='Base pos')
         a.legend()
         # plot base vel z
         a = axs[1, 2]
-        if log["base_vel_z"]: a.plot(time, log["base_vel_z"], label='measured')
+        if log["base_lin_vel"]: a.plot(time, [arr[2] for arr in log["base_lin_vel"]], label='measured')
         a.set(xlabel='time [s]', ylabel='base lin vel [m/s]', title='Base velocity z')
-        a.legend()
-        # plot contact forces
-        a = axs[2, 0]
-        if log["contact_forces_z"]:
-            forces = np.array(log["contact_forces_z"])
-            for i in range(forces.shape[1]):
-                a.plot(time, forces[:, i], label=f'force {i}')
-        a.set(xlabel='time [s]', ylabel='Forces z [N]', title='Vertical Contact forces')
         a.legend()
         # plot torque/vel curves
         a = axs[2, 1]

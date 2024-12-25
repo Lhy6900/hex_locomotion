@@ -1,6 +1,6 @@
 import numpy as np
 
-def RobotDataWarpper(cls):
+def RobotDataWrapper(cls):
     def init(self):
         for term in self.robot_data_terms:
             num = term.init(self.sim_data, self)

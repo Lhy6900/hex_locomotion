@@ -6,9 +6,9 @@ setup(
     version='0.4',
     author='Liyun Yan',
     packages=find_packages(),
-    author_email='rudinn@ethz.ch',
+    author_email='ylyem9x233@163.com',
     description='Isaac Gym environments for Legged Robots',
-    install_requires=['isaacgym',
-                      'matplotlib',
-                      'PrettyTable']
+    install_requires=['matplotlib',
+                      'PrettyTable',
+                      "opencv-python"]
 )

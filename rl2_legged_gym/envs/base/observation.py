@@ -60,7 +60,7 @@ class basic_obs:
             robot_data.obs_his = torch.zeros(sim_data.num_envs, num_his, num_obs, dtype=torch.float,
                                                 device=sim_data.device, requires_grad=False)
         if "obs" in robot_data.obs:
-            last_obs = robot_data.obs["obs"].clone()
+            last_obs = robot_data.obs["obs"].clone().to(sim_data.device)
         else:
             last_obs = torch.zeros(sim_data.num_envs, num_obs, dtype=torch.float,
                                     device=sim_data.device, requires_grad=False)

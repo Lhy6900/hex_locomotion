@@ -4,7 +4,7 @@ from rl2_legged_gym.managers.manager_term_cfg import *
 
 class ManagerBasedRLEnvCfg:
     """Config file for simulation environment.
-    
+
     Atrribute:
         :attr:`sim_data` (:cls:`SimData`): config for simulation settings, model-specific settings
         :attr:`robot_data_terms` (List of :cls:`RobotDataTerm`): used to calculate some user custom data
@@ -14,7 +14,7 @@ class ManagerBasedRLEnvCfg:
         :attr:`command` (self-defined class): consists of attributes (:cls:`CommandTerm`), every term will update its command and should not be conflict with each other
         :attr:`event` (self-defined class): consists of attributes (:cls:`EventTerm`), each term represents a custom operation to all of or part of specific robots
         :attr:`obs` (self-defined class): consists of attributes (:cls:`ObservationGroup`)
-        :attr:`action` (self-defined class): consists of attributes (:cls:`ActionSacleTerm` or :cls:`ActionComputeTerm`)
+        :attr:`action` (self-defined class): consists of attributes (:cls:`ActionScaleTerm` or :cls:`ActionComputeTerm`)
         :attr:`curriculum`: TODO
         :attr:`terrain` (:cls:`Terrain`)
 
@@ -24,7 +24,7 @@ class ManagerBasedRLEnvCfg:
     """
     sim_data = SimData()
     robot_data_terms = []
-    print_manager = True
+    print_manager = False
     reward = None
     termination = None
     command = None

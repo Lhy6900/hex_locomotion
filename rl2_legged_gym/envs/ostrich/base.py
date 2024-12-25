@@ -47,9 +47,10 @@ class OstrichSimData(SimData):
     decimation = 10 # more percise
     num_actions = 13
     num_envs = 8192
+    headless = True
+    device = "cuda:2"
 
 class Reward:
-    # live = RewardTerm(basic_reward.live, 0.5)
     tracking_lin_vel = RewardTerm(basic_reward.tracking_lin_vel, 1.5, {"sigma":0.25})
     tracking_ang_vel = RewardTerm(basic_reward.tracking_ang_vel, 0.5, {"sigma":0.25})
     lin_vel_z = RewardTerm(basic_reward.lin_vel_z, -2.0)
@@ -62,6 +63,7 @@ class Reward:
     feet_leave = RewardTerm(basic_reward.feet_leave_ground, weight=-1.0)
     head_rotate = RewardTerm(head_rotate, weight=-2.0)
     ankle_pos_limit = RewardTerm(ankle_limit, weight=-5.0)
+    pos_limit = RewardTerm(basic_reward.dof_pos_limits, weight=-5.0)
 
 ang_vel = ObservationTerm(basic_obs.base_ang_vel, noise = noise.uniform_noise(), scale=0.25)
 dof_pos = ObservationTerm(basic_obs.dof_pos, noise = noise.uniform_noise(), scale=1.0)
@@ -98,16 +100,16 @@ class Termination:
     angle = TerminationTerm(basic_termination.base_rot, time_out=False)
 
 scale = np.ones(13, dtype=np.float32) * 0.25
-scale[[0,1,4,5,6,9]] *=0.5
+scale[[4,9]] *=0.5
 scale[[11,12]] = 0.1
 class Action:
-    actionscale = ActionSacleTerm(scale,10.0)
-    actioncompute = ActionComputeTerm(control_type="other", kp = 20.0, kd = 0.5, lag=6, func=P_control_with_ankle_limit)
+    actions_scale = ActionScaleTerm(scale,10.0)
+    action_compute = ActionComputeTerm(control_type="other", kp = 20.0, kd = 0.5, lag=6, func=P_control_with_ankle_limit)
 
 class Command:
     cmd = CommandTerm(vel3_command.dim, vel3_command.resample, vel3_command.fixed_reset,cfg={
         "interval": 15,
-        "command_range_x": [-1.5, 0.8],
+        "command_range_x": [-0.8, 1.5],
         "command_range_y": [-0.0, 0.0],
         "command_range_yaw": [-1.0, 1.0]
     })

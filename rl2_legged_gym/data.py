@@ -10,7 +10,7 @@ from typing import Tuple, Dict
 
 from rl2_legged_gym import LEGGED_GYM_ROOT_DIR
 from rl2_legged_gym.utils import get_body_indices, get_default_pos, init_height_point
-from rl2_legged_gym.utils.warpper import RobotDataWarpper
+from rl2_legged_gym.utils.wrapper import RobotDataWrapper
 
 """contain all tensor and array that need
 """
@@ -42,8 +42,8 @@ class SimData:
     # viewer camera:
     class viewer:
         ref_env = 0
-        pos = [10., 0., 3.]  # [m]
-        lookat = [11., 5, 3.]  # [m]
+        pos = [-5., -5., 3.]  # [m]
+        lookat = [5., 5, 1.]  # [m]
 
     class terrain:
         mesh_type = 'plane' # "heightfield" # none, plane, heightfield or trimesh
@@ -131,7 +131,7 @@ class SimData:
     num_actions = 12
     max_episode_length_s = 20
 
-@RobotDataWarpper
+@RobotDataWrapper
 class RobotData:
     """changeable in sim
     """

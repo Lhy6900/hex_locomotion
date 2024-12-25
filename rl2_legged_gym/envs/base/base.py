@@ -30,7 +30,7 @@ dof_vel = ObservationTerm(basic_obs.dof_vel, noise = noise.uniform_noise(), scal
 action = ObservationTerm(basic_obs.action, scale=1.0)
 proj_gravity = ObservationTerm(basic_obs.projected_gravity, noise = noise.uniform_noise(), scale=1.0)
 lin_vel = ObservationTerm(basic_obs.base_lin_vel, scale=1.0)
-cmd = ObservationTerm(basic_obs.command, scale = torch.tensor([2.0, 2.0, 0.25], device="cuda:0"))
+cmd = ObservationTerm(basic_obs.command, scale = torch.tensor([2.0, 2.0, 0.25]))
 obs_his = ObservationTerm(basic_obs.obs_history, scale = 1.0, cfg={"num_his":6,"num_obs":45})
 measure_height = ObservationTerm(basic_obs.measure_height, scale=5.0)
 class Observation:
@@ -59,8 +59,8 @@ class Termination:
     termination_height = TerminationTerm(basic_termination.base_height, time_out=False)
 
 class Action:
-    actionscale = ActionSacleTerm(0.25,10.0)
-    actioncompute = ActionComputeTerm(control_type="P", kp = 20.0, kd = 0.5)
+    action_scale = ActionScaleTerm(0.25,10.0)
+    action_compute = ActionComputeTerm(control_type="P", kp = 20.0, kd = 0.5)
 
 class Command:
     cmd = CommandTerm(vel3_command.dim, vel3_command.resample, vel3_command.fixed_reset,cfg={

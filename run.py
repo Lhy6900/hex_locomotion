@@ -1,0 +1,56 @@
+import os
+from datetime import datetime
+from isaacgym import gymapi
+from isaacgym import gymutil
+from rl2_legged_gym.rl_env import ManagerBasedRLEnv, ManagerBasedRLEnvCfg
+from rl2_legged_gym.utils.helpers import class_to_dict,update_class_from_dict,parse_sim_params,get_load_path,update_cfg_from_args,get_args
+from DreamWaQ.runners.on_policy_runner import OnPolicyRunner
+from DreamWaQ.modules.actor_critic import ActorCritic
+from visualization.play_helper import play_policy
+import torch
+
+def prepare_args(env_cfg: ManagerBasedRLEnvCfg, train_cfg):
+    args = get_args()
+    env_cfg, train_cfg = update_cfg_from_args(env_cfg, train_cfg, args)
+    if args.rl_device != env_cfg.sim_data.device:
+        print("[NOTICE]Policy and sim are not on the same device. This will leads to lower training speed.")
+    return args, env_cfg, train_cfg
+
+def launch(env, args, path, train_cfg):
+    log_root = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'logs', train_cfg.runner.experiment_name)
+    log_dir = os.path.join(log_root, datetime.now().strftime('%b%d_%H-%M-%S') + '_' + train_cfg.runner.run_name)
+
+    runner = OnPolicyRunner(env, train_cfg, log_dir, device=args.rl_device)
+    if train_cfg.runner.resume == True and path != None:
+        runner.load(path)
+    return runner
+
+def play(args, path, env_cfg: ManagerBasedRLEnvCfg, train_cfg):
+    env_cfg.sim_data.num_envs = min(env_cfg.sim_data.num_envs, 50)
+    env_cfg.sim_data.headless = False
+    env = ManagerBasedRLEnv(env_cfg)
+
+    runner = OnPolicyRunner(env, train_cfg, None, device=args.rl_device)
+    policy = runner.policy
+
+    if path is not None:
+        policy.load_state_dict(torch.load(path)['model_state_dict'])
+    play_policy(policy, env, video_path = os.path.join(os.path.dirname(os.path.realpath(path)), "video"))
+
+if __name__ == '__main__':
+    # change below lines for your own env
+    from DreamWaQ.training_config import RunnerCfg
+    from rl2_legged_gym.envs import base_cfg, ostrich_cfg
+    train_cfg = RunnerCfg()
+    env_cfg: ManagerBasedRLEnvCfg = ostrich_cfg
+    path = "logs/DreamWaQ_V2.0/Dec25_21-03-07_Ostrich/model_1000.pt"
+    # change up lines for your own env
+
+    args, env_cfg, train_cfg = prepare_args(env_cfg, train_cfg)
+    if args.play:
+        play(args, path, env_cfg, train_cfg)
+        exit()
+    else:
+        env = ManagerBasedRLEnv(env_cfg)
+        runner = launch(env, args, path, train_cfg)
+        runner.learn(num_learning_iterations=train_cfg.runner.max_iterations)

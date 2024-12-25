@@ -15,7 +15,7 @@ from rl2_legged_gym.data import SimData, RobotData
 from rl2_legged_gym.rl_env_cfg import ManagerBasedRLEnvCfg
 from rl2_legged_gym.managers import RewardManager, TerminationManager, CommandManager, \
                                 EventManager, ObservationManager, ActionManager
-from rl2_legged_gym.utils import class_to_dict, torch_rand, get_height, prepare_props
+from rl2_legged_gym.utils import class_to_dict, torch_rand, get_height, prepare_props, VideoRecord
 from rl2_legged_gym.utils.terrain import Terrain
 
 class ManagerBasedRLEnv:
@@ -52,10 +52,7 @@ class ManagerBasedRLEnv:
         self.sim_params = gymapi.SimParams()
         gymutil.parse_sim_config(sim_cfg["sim"], self.sim_params)
         sim_device_type, self.sim_device_id = gymutil.parse_device_str(self.sim_data.device)
-        if self.sim_data.headless:
-            self.graphics_device_id = -1
-        else:
-            self.graphics_device_id = self.sim_device_id
+        self.graphics_device_id = self.sim_device_id
         self.sim = self.gym.create_sim(self.sim_device_id, self.graphics_device_id, gymapi.SIM_PHYSX, self.sim_params)
         mesh_type = self.sim_data.terrain.mesh_type
 
@@ -102,6 +99,9 @@ class ManagerBasedRLEnv:
         self.robot_data = RobotData(self.sim_data, gym_tensor, gym_env, extra_gym_info, robot_data_terms)
         self.robot_data.init_term()
 
+        self.video_record = None
+        self.record_camera = None
+
     def _load_manager(self):
         """Load all the managers from config and perform startup terms.
         """
@@ -137,6 +137,11 @@ class ManagerBasedRLEnv:
         self.robot_data.action = self.action_manager.process_action(action.to(self.sim_data.device))
         # step physics and render each frame
         self.render_gui()
+        if self.video_record != None:
+            self.gym.fetch_results(self.sim, True)
+            self.gym.step_graphics(self.sim)
+            self.gym.render_all_camera_sensors(self.sim)
+            self.video_record = self.video_record.record()
         # perform physics stepping
         for _ in range(self.sim_data.decimation):
             self.robot_data.torque = self.action_manager.compute_torque(self.robot_data.action).float()
@@ -149,6 +154,7 @@ class ManagerBasedRLEnv:
         # post physics step
         self.gym.refresh_actor_root_state_tensor(self.sim)
         self.gym.refresh_net_contact_force_tensor(self.sim)
+        self.gym.refresh_rigid_body_state_tensor(self.sim)
         # update env counters
         self.robot_data.episode_length_buf += 1  # step in current episode (per env)
         self.robot_data.common_step_counter += 1  # total step (common for all envs)
@@ -169,6 +175,9 @@ class ManagerBasedRLEnv:
         self.robot_data.reset_env_ids = self.robot_data.reset_buf.nonzero(as_tuple=False).squeeze(-1)
         if len(self.robot_data.reset_env_ids) > 0:
             self.reset(self.robot_data.reset_env_ids)
+        else:
+            self.robot_data.extras["log"] = dict()
+            self.robot_data.extras["time_outs"] = self.termination_manager.time_out
         # update command
         self.command_manager.apply()
         # step interval&tirgger events
@@ -210,6 +219,20 @@ class ManagerBasedRLEnv:
         self.gym.set_actor_root_state_tensor_indexed(self.sim,
                                                      gymtorch.unwrap_tensor(self.root_state),
                                                      gymtorch.unwrap_tensor(env_ids_int32), len(env_ids_int32))
+
+    # ---------- record function ----------
+    def record(self, path, name, step):
+        if self.record_camera == None:
+            self.camera_handle = self.gym.create_camera_sensor(self.envs[0], gymapi.CameraProperties())
+            local_transform = gymapi.Transform()
+            local_transform.p = gymapi.Vec3(-3.,-3.,2.)
+            local_transform.r = gymapi.Quat.from_axis_angle(gymapi.Vec3(0,1,0.5), np.radians(45.0))
+            self.gym.attach_camera_to_body(self.camera_handle, self.envs[0],
+                                           0, local_transform, gymapi.FOLLOW_POSITION)
+        if self.video_record != None:
+            print("[WARNING] More than one recording attempt at once! Recording failed for the new one.")
+        else:
+            self.video_record = VideoRecord(self, path, name, step)
 
     # ---------- creater function ----------
     def _create_ground_plane(self):
@@ -330,26 +353,6 @@ class ManagerBasedRLEnv:
                                                   self.sim_data.asset.self_collisions, 0)
             self.envs.append(env_handle)
             self.actor_handles.append(robot_handle)
-
-        # # if recording video, set up camera
-        # if self.sim_data.env.record_video:
-        #     self.camera_props = gymapi.CameraProperties()
-        #     self.camera_props.width = 360
-        #     self.camera_props.height = 240
-        #     self.rendering_camera = self.gym.create_camera_sensor(self.envs[0], self.camera_props)
-        #     self.gym.set_camera_location(self.rendering_camera, self.envs[0], gymapi.Vec3(1.5, 1, 3.0),
-        #                                  gymapi.Vec3(0, 0, 0))
-        #     if self.eval_cfg is not None:
-        #         self.rendering_camera_eval = self.gym.create_camera_sensor(self.envs[self.num_train_envs],
-        #                                                                    self.camera_props)
-        #         self.gym.set_camera_location(self.rendering_camera_eval, self.envs[self.num_train_envs],
-        #                                      gymapi.Vec3(1.5, 1, 3.0),
-        #                                      gymapi.Vec3(0, 0, 0))
-        # self.video_writer = None
-        # self.video_frames = []
-        # self.video_frames_eval = []
-        # self.complete_video_frames = []
-        # self.complete_video_frames_eval = []
 
     def _get_env_origins(self):
         """ Sets environment origins. On rough terrain the origins are defined by the terrain platforms.
@@ -499,6 +502,14 @@ class ManagerBasedRLEnv:
     @property
     def num_envs(self):
         return self.sim_data.num_envs
+
+    @property
+    def max_episode_length(self):
+        return self.sim_data.max_episode_length_s / self.sim_data.dt
+
+    @property
+    def dt(self):
+        return self.sim_data.dt
 
     @property
     def manager_info(self):

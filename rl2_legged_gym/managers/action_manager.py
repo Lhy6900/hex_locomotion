@@ -3,7 +3,7 @@ import numpy as np
 from typing import Dict
 from prettytable import PrettyTable
 from rl2_legged_gym.data import SimData, RobotData
-from rl2_legged_gym.managers.manager_term_cfg import ActionComputeTerm, ActionSacleTerm
+from rl2_legged_gym.managers.manager_term_cfg import ActionComputeTerm, ActionScaleTerm
 
 class ActionManager:
     """Base class for action terms.
@@ -78,11 +78,11 @@ class ActionManager:
 
     def compute_torque(self, action: torch.Tensor):
         """Compute expected torque to exert on the controllable DOFs. This mimics the behaviour of motors.
-        
+
         control_type:
             P: kp * delta_p + kd * (0 - v)
             T: lagged action
-            other: custom compute_func() 
+            other: custom compute_func()
 
         Args:
             action (torch.Tensor): processed action from policy
@@ -122,11 +122,11 @@ class ActionManager:
     def _prepare_terms(self):
         attributes = dir(self.cfg)
         members = [name for name in attributes if
-                   isinstance(getattr(self.cfg, name), ActionSacleTerm)
+                   isinstance(getattr(self.cfg, name), ActionScaleTerm)
                    and not name.startswith("__")]
         if len(members) != 1:
             raise ValueError(f"It has {len(members)} ActionScaleTerm, but expected 1 term.")
-        term: ActionSacleTerm = getattr(self.cfg, members[0])
+        term: ActionScaleTerm = getattr(self.cfg, members[0])
 
         self.action_scale = self._prepare_terms_data_into_tensor(term.scale, "Scale")
         self.clip_params = self._prepare_terms_data_into_tensor(term.clip, "Clip")
