@@ -505,7 +505,7 @@ class ManagerBasedRLEnv:
 
     @property
     def max_episode_length(self):
-        return self.sim_data.max_episode_length_s / self.sim_data.dt
+        return int(self.sim_data.max_episode_length_s / self.sim_data.dt)
 
     @property
     def dt(self):

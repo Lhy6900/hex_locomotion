@@ -1,6 +1,6 @@
 import torch
 import numpy as np
-from typing import Dict
+from typing import Dict, Union
 from prettytable import PrettyTable
 from rl2_legged_gym.data import SimData, RobotData
 from rl2_legged_gym.managers.manager_term_cfg import ObservationTerm, ObservationGroup
@@ -62,7 +62,7 @@ class ObservationManager:
 
         return msg
 
-    def compute(self) -> torch.Tensor:
+    def compute(self) -> Dict[str, Union[torch.Tensor, Dict[str, torch.Tensor]]]:
         """Compute the observations per group for all groups.
 
         The method computes the observations for all the groups handled by the observation manager.
