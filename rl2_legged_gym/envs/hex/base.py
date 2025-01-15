@@ -22,8 +22,8 @@ class HexSimData(SimData):
         file = f"{LEGGED_GYM_ROOT_DIR}/resources/robots/mini_hex_v2/urdf/mini_hex_v2.urdf"
         name = "hex_mini"  # actor name
         foot_name = ["foot"]  # name of the feet bodies, used to index body state and contact force tensors
-        penalize_contacts_on = ["calf", "thigh"]
-        terminate_after_contacts_on = ["trunk", "hip"]
+        penalize_contacts_on = ["calf", "thigh", "hip"] # > 0.1
+        terminate_after_contacts_on = ["trunk", "hip"] # > 1
         self_collisions = 0  # 1 to disable, 0 to enable...bitwise filter
 
     class init_state(SimData.init_state):

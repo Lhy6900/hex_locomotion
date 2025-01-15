@@ -6,7 +6,7 @@
 import torch
 from rl2_legged_gym.data import SimData, RobotData
 
-
+# TODO 差分平滑奖励
 def reward_action_smoothness_1(sim_data: SimData, robot_data: RobotData, cfg: dict):
     # Penalize changes in actions
     diff = torch.square(
