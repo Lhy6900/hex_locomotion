@@ -139,8 +139,8 @@ class OnPolicyRunner:
                         dones,
                         infos,
                     ) = self.env.step(actions)
-                    for i, j in obs_dict.items():
-                        obs_dict[i] = j.to(self.device)
+                    for k, v in obs_dict.items():
+                        obs_dict[k] = v.to(self.device)
                     rewards, dones = (
                         rewards.to(self.device),
                         dones.to(self.device),
@@ -201,7 +201,7 @@ class OnPolicyRunner:
             if self.cfg.record_interval > 1 and it % self.cfg.record_interval == 0:
                 self.env.record(
                     os.path.join(self.log_dir,"video"),
-                    f"{it}epoch",
+                    f"{it} epoch", # 这个地方叫EPOCH似乎不太合适，epoch一般是同样的数据学n遍，就是epoch=n
                     100
                 )
             ep_infos.clear()

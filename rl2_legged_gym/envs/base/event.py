@@ -125,7 +125,7 @@ class basic_event:
         res_lower_limit, res_uppper_limit = cfg.get("restitution",(0.0,0.0))
         rigid_shape_props_asset = gym.get_asset_rigid_shape_properties(robot_asset)
         num_rigid = len(rigid_shape_props_asset)
-        num_buckets = cfg.get("num_buckets", 64)
+        num_buckets = cfg.get("num_buckets", 16)
         fri_bucketa_ids = torch.randint(0, num_buckets, (sim_data.num_envs, 1))
         resti_bucket_ids = torch.randint(0, num_buckets, (sim_data.num_envs, 1))
         friction_bucket = torch_rand(fri_lower_limit, fri_uppper_limit, (num_buckets, num_rigid), device=sim_data.device)

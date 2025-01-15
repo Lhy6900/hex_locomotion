@@ -2,6 +2,7 @@ import torch
 import numpy as np
 from rl2_legged_gym.data import SimData, RobotData
 
+
 class basic_reward:
     def lin_vel_z(sim_data: SimData, robot_data: RobotData, cfg: dict):
         # Penalize z axis base linear velocity
@@ -65,11 +66,11 @@ class basic_reward:
         return torch.sum((torch.abs(robot_data.torque) - robot_data.dof_props["effort"] *
                           soft_limit).clip(min=0.), dim=1)
 
-    def tracking_lin_vel(sim_data:SimData, robot_data:RobotData, cfg:dict):
+    def tracking_lin_vel(sim_data: SimData, robot_data: RobotData, cfg: dict):
         # Tracking of linear velocity commands (xy axes)
         lin_vel_error = torch.sum(torch.square(robot_data.command[:, :2] - robot_data.base_lin_vel[:, :2]), dim=1)
         sigma = cfg.get("sigma", 0.25)
-        return torch.exp(-lin_vel_error/sigma)
+        return torch.exp(-lin_vel_error / sigma)
 
     def tracking_ang_vel(sim_data: SimData, robot_data: RobotData, cfg: dict):
         # Tracking of angular velocity commands (yaw)
@@ -107,7 +108,7 @@ class basic_reward:
     def stand_still(sim_data: SimData, robot_data: RobotData, cfg: dict):
         # Penalize motion at zero commands
         return torch.sum(torch.abs(robot_data.dof_pos - robot_data.default_dof_pos), dim=1) * (
-                    torch.norm(robot_data.command[:, :2], dim=1) < 0.1)
+                torch.norm(robot_data.command[:, :2], dim=1) < 0.1)
 
     def feet_contact_forces(sim_data: SimData, robot_data: RobotData, cfg: dict):
         # penalize high contact forces

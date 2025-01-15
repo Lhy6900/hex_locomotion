@@ -48,7 +48,7 @@ class OstrichSimData(SimData):
     num_actions = 13
     num_envs = 8192
     headless = True
-    device = "cuda:2"
+    device = "cuda:0"
 
 class Reward:
     tracking_lin_vel = RewardTerm(basic_reward.tracking_lin_vel, 1.5, {"sigma":0.25})

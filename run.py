@@ -39,11 +39,13 @@ def play(args, path, env_cfg: ManagerBasedRLEnvCfg, train_cfg):
 
 if __name__ == '__main__':
     # change below lines for your own env
-    from DreamWaQ.training_config import RunnerCfg
-    from rl2_legged_gym.envs import base_cfg, ostrich_cfg
-    train_cfg = RunnerCfg()
-    env_cfg: ManagerBasedRLEnvCfg = ostrich_cfg
-    path = "logs/DreamWaQ_V2.0/Dec25_21-03-07_Ostrich/model_1000.pt"
+    from DreamWaQ.training_config import RunnerCfg, HexRunnerCfg
+    from rl2_legged_gym.envs import base_cfg, ostrich_cfg, hex_cfg
+    # train_cfg = RunnerCfg()
+    train_cfg = HexRunnerCfg()
+    # env_cfg: ManagerBasedRLEnvCfg = ostrich_cfg
+    env_cfg: ManagerBasedRLEnvCfg = hex_cfg
+    path = "logs/test_codes/Jan15_08-04-10_HexMini/model_500.pt"
     # change up lines for your own env
 
     args, env_cfg, train_cfg = prepare_args(env_cfg, train_cfg)
