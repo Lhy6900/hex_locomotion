@@ -19,7 +19,8 @@ class HexSimData(SimData):
         mesh_type = 'plane'
 
     class asset(SimData.asset):
-        file = f"{LEGGED_GYM_ROOT_DIR}/resources/robots/mini_hex_v2/urdf/mini_hex_v2.urdf"
+        file = f"{LEGGED_GYM_ROOT_DIR}/resources/robots/newhex/xml/mini_hex_v2_full.xml"
+        # file = f"{LEGGED_GYM_ROOT_DIR}/resources/robots/mini_hex_v2/urdf/mini_hex_v2.urdf"
         name = "hex_mini"  # actor name
         foot_name = ["foot"]  # name of the feet bodies, used to index body state and contact force tensors
         penalize_contacts_on = ["calf", "thigh", "hip"] # > 0.1
@@ -76,9 +77,11 @@ class Reward:
     dof_acc = RewardTerm(basic_reward.dof_acc, -2.5e-7)
     action_rate = RewardTerm(basic_reward.action_rate, -0.01)
     pos_limit = RewardTerm(basic_reward.dof_pos_limits, -5.0)
-    body_height = RewardTerm(basic_reward.base_height, 0.38)
+    body_height = RewardTerm(basic_reward.base_height, -2.0)
     collision = RewardTerm(basic_reward.collision, -1.0)
     termination = RewardTerm(basic_reward.termination, 0.0)
+    feet_air_time = RewardTerm(basic_reward.feet_air_time, weight=1.0)
+    feet_slip = RewardTerm(basic_reward.feet_slip, weight=-1.0)
     # action_smoothness_2 = RewardTerm(reward_action_smoothness_2, -0.01)
 
 # obs
@@ -136,7 +139,7 @@ class Action:
     hip_action_scale = 0.25
     scale = np.ones(num_actions, dtype=np.float32) * action_scale  # action scale
     scale[[0, 3, 6, 9, 12, 15]] *= hip_action_scale
-    actions_scale = ActionScaleTerm(scale, 3.0)
+    actions_scale = ActionScaleTerm(scale, 10.0)
     action_compute = ActionComputeTerm(control_type="P", kp=20.0, kd=0.25)
 
 

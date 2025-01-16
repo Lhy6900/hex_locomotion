@@ -97,8 +97,8 @@ class OnPolicyRunner:
                 log_dir=self.log_dir, flush_secs=10
             )
         obs_dict = self.env.get_observations()
-        for i, j in obs_dict.items():
-            obs_dict[i] = j.to(self.device)
+        for k, v in obs_dict.items():
+            obs_dict[k] = v.to(self.device)
         self.alg.actor_critic.train()  # switch to train mode (for dropout for example)
 
         ep_infos = []

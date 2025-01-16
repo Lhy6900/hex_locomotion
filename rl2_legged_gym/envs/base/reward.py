@@ -83,12 +83,14 @@ class basic_reward:
         # Need to filter the contacts because the contact reporting of PhysX is unreliable on meshes
         time_offset = cfg.get("time_offset", 0.5)
         contact_filt = torch.logical_or(robot_data.last_contact[:, :, 0], robot_data.last_contact[:, :, 1])
+        if not hasattr(robot_data, "feet_air_time"):
+            robot_data.feet_air_time = torch.zeros_like(contact_filt, dtype=torch.float)
         robot_data.feet_air_time[robot_data.reset_env_ids] *= 0
         first_contact = (robot_data.feet_air_time > 0.) * contact_filt
         robot_data.feet_air_time += sim_data.dt
         rew_airTime = torch.sum((robot_data.feet_air_time - time_offset) * first_contact,
                                 dim=1)  # reward only on first contact with the ground
-        rew_airTime *= torch.norm(robot_data.commands[:, :2], dim=1) > 0.1  # no reward for zero command
+        rew_airTime *= torch.norm(robot_data.command[:, :2], dim=1) > 0.1  # no reward for zero command
         robot_data.feet_air_time *= ~contact_filt
         return rew_airTime
 

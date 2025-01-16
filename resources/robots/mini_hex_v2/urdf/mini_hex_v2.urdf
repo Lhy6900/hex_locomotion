@@ -170,7 +170,7 @@
       <inertia ixx="398945E-09" ixy="1.2165e-05" ixz="1.54e-07" iyy="394485E-09" iyz="3.329e-06" izz="421979E-09"/>
     </inertial>
     <visual>
-      <origin rpy="3.141592653589793 0 0" xyz="0 0 0"/>
+      <origin rpy="1.57 0 0" xyz="0 0 0"/>
       <geometry>
         <mesh filename="../meshes/hip.STL"/>
       </geometry>
@@ -402,7 +402,7 @@
       <inertia ixx="398945E-09" ixy="1.2165e-05" ixz="1.54e-07" iyy="394485E-09" iyz="3.329e-06" izz="421979E-09"/>
     </inertial>
     <visual>
-      <origin rpy="3.141592653589793 0 0" xyz="0 0 0"/>
+      <origin rpy="1.57 0 0" xyz="0 0 0"/>
       <geometry>
         <mesh filename="../meshes/hip.STL"/>
       </geometry>
@@ -518,7 +518,7 @@
       <inertia ixx="398945E-09" ixy="1.2165e-05" ixz="-1.54e-07" iyy="394485E-09" iyz="-3.329e-06" izz="421979E-09"/>
     </inertial>
     <visual>
-      <origin rpy="0 3.141592653589793 0" xyz="0 0 0"/>
+      <origin rpy="-1.57 3.141592653589793 0" xyz="0 0 0"/>
       <geometry>
         <mesh filename="../meshes/hip.STL"/>
       </geometry>
@@ -634,7 +634,7 @@
       <inertia ixx="398945E-09" ixy="-1.2165e-05" ixz="-1.54e-07" iyy="394485E-09" iyz="3.329e-06" izz="421979E-09"/>
     </inertial>
     <visual>
-      <origin rpy="3.141592653589793 3.141592653589793 0" xyz="0 0 0"/>
+      <origin rpy="1.57 3.14 0" xyz="0 0 0"/>
       <geometry>
         <mesh filename="../meshes/hip.STL"/>
       </geometry>

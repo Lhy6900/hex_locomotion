@@ -104,7 +104,7 @@ class HexRunnerCfg(BasicRunnerCfg):
         max_iterations = 20000  # number of policy updates
         # logging
         save_interval = 500  # check for potential saves every this many iterations
-        record_interval = -1
+        record_interval = 500
         # load and resume
         resume = False
         load_run = -1  # -1 = last run

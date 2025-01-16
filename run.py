@@ -45,7 +45,7 @@ if __name__ == '__main__':
     train_cfg = HexRunnerCfg()
     # env_cfg: ManagerBasedRLEnvCfg = ostrich_cfg
     env_cfg: ManagerBasedRLEnvCfg = hex_cfg
-    path = "logs/test_codes/Jan15_08-04-10_HexMini/model_500.pt"
+    path = "logs/test_codes/Jan16_02-51-56_HexMini/model_3000.pt"
     # change up lines for your own env
 
     args, env_cfg, train_cfg = prepare_args(env_cfg, train_cfg)
