@@ -16,15 +16,15 @@ from rl2_legged_gym.envs.hex.reward import *
 
 class HexSimData(SimData):
     class terrain(SimData.terrain):
-        mesh_type = 'plane'
+        # mesh_type = 'plane'
+        mesh_type = 'trimesh'
 
     class asset(SimData.asset):
-        file = f"{LEGGED_GYM_ROOT_DIR}/resources/robots/newhex/xml/mini_hex_v2_full.xml"
-        # file = f"{LEGGED_GYM_ROOT_DIR}/resources/robots/mini_hex_v2/urdf/mini_hex_v2.urdf"
+        file = f"{LEGGED_GYM_ROOT_DIR}/resources/robots/mini_hex_v2_20250117/urdf/mini_hex_v2.urdf"
         name = "hex_mini"  # actor name
         foot_name = ["foot"]  # name of the feet bodies, used to index body state and contact force tensors
-        penalize_contacts_on = ["calf", "thigh", "hip"] # > 0.1
-        terminate_after_contacts_on = ["trunk", "hip"] # > 1
+        penalize_contacts_on = ["calf", "thigh", "hip"]  # > 0.1
+        terminate_after_contacts_on = ["trunk"]  # > 1
         self_collisions = 0  # 1 to disable, 0 to enable...bitwise filter
 
     class init_state(SimData.init_state):
@@ -65,7 +65,7 @@ class HexSimData(SimData):
     num_actions = 18
     num_envs = 8192
     headless = True
-    device = "cuda:0"
+    device = "cuda:1"
 
 
 class Reward:
@@ -73,16 +73,18 @@ class Reward:
     tracking_ang_vel = RewardTerm(basic_reward.tracking_ang_vel, 0.5, {"sigma": 0.25})
     lin_vel_z = RewardTerm(basic_reward.lin_vel_z, -2.0)
     ang_vel_xy = RewardTerm(basic_reward.ang_vel_xy, -0.05)
-    orientation = RewardTerm(basic_reward.orientation, -0.2)
+    orientation = RewardTerm(basic_reward.orientation, -0.5)
     dof_acc = RewardTerm(basic_reward.dof_acc, -2.5e-7)
     action_rate = RewardTerm(basic_reward.action_rate, -0.01)
     pos_limit = RewardTerm(basic_reward.dof_pos_limits, -5.0)
     body_height = RewardTerm(basic_reward.base_height, -2.0)
-    collision = RewardTerm(basic_reward.collision, -1.0)
-    termination = RewardTerm(basic_reward.termination, 0.0)
-    feet_air_time = RewardTerm(basic_reward.feet_air_time, weight=1.0)
-    feet_slip = RewardTerm(basic_reward.feet_slip, weight=-1.0)
+    collision = RewardTerm(basic_reward.collision, -3e-2)
+    termination = RewardTerm(basic_reward.termination, 0)
+    # feet_air_time = RewardTerm(basic_reward.feet_air_time, weight=0.05)
+    # feet_slip = RewardTerm(basic_reward.feet_slip, weight=-0.05)
+    gait = RewardTerm(hex_reward.reward_gait, weight=-1e-3)
     # action_smoothness_2 = RewardTerm(reward_action_smoothness_2, -0.01)
+
 
 # obs
 ang_vel = ObservationTerm(basic_obs.base_ang_vel, noise=noise.uniform_noise(), scale=0.25)
@@ -97,6 +99,8 @@ lin_vel = ObservationTerm(basic_obs.base_lin_vel, scale=1.0)
 # maybe privileged obs
 com_displacement = ObservationTerm(basic_obs.com_displacement)
 base_lin_vel = ObservationTerm(basic_obs.base_lin_vel)
+
+
 # 还缺一个地形高度
 
 class Observation:
@@ -104,6 +108,7 @@ class Observation:
     privileged_obs = ObservationGroup(com_displacement, base_lin_vel)
     obs_history = ObservationGroup(obs_his)
     base_vel = ObservationGroup(lin_vel)
+
 
 class Event:
     random_base = EventTerm(
@@ -140,7 +145,7 @@ class Action:
     scale = np.ones(num_actions, dtype=np.float32) * action_scale  # action scale
     scale[[0, 3, 6, 9, 12, 15]] *= hip_action_scale
     actions_scale = ActionScaleTerm(scale, 10.0)
-    action_compute = ActionComputeTerm(control_type="P", kp=20.0, kd=0.25)
+    action_compute = ActionComputeTerm(control_type="P", kp=20.0, kd=0.5)
 
 
 class Command:

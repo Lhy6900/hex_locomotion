@@ -5,6 +5,7 @@ from prettytable import PrettyTable
 from rl2_legged_gym.data import SimData, RobotData
 from rl2_legged_gym.managers.manager_term_cfg import ActionComputeTerm, ActionScaleTerm
 
+
 class ActionManager:
     """Base class for action terms.
 
@@ -94,10 +95,10 @@ class ActionManager:
         self.robot_data.lag_buffer = self.robot_data.lag_buffer[1:] + [action_scaled.clone()]
         target = self.robot_data.lag_buffer[0]
         if self.control_type == "P":
-            self.joint_pos_target = target + self.robot_data.default_dof_pos    # use broadcast implicitly
+            self.joint_pos_target = target + self.robot_data.default_dof_pos  # use broadcast implicitly
             torque = self.robot_data.p_gain * self.kp * (
                     self.joint_pos_target - self.robot_data.dof_pos + self.robot_data.motor_offset) \
-                    - self.robot_data.d_gain * self.kd * self.robot_data.dof_vel
+                     - self.robot_data.d_gain * self.kd * self.robot_data.dof_vel
             torque = torque * self.robot_data.motor_strength
             torque = torch.clip(torque, -self.robot_data.dof_props["effort"], self.robot_data.dof_props["effort"])
         elif self.control_type == "T":
@@ -132,8 +133,8 @@ class ActionManager:
         self.clip_params = self._prepare_terms_data_into_tensor(term.clip, "Clip")
 
         compute_members = [name for name in attributes if
-                            isinstance(getattr(self.cfg, name), ActionComputeTerm)
-                            and not name.startswith("__")]
+                           isinstance(getattr(self.cfg, name), ActionComputeTerm)
+                           and not name.startswith("__")]
         if len(compute_members) != 1:
             raise ValueError(f"ActionComputeTerm has {len(compute_members)}, expected 1.")
         compute_term: ActionComputeTerm = getattr(self.cfg, compute_members[0])
@@ -155,5 +156,6 @@ class ActionManager:
         elif len(data) == self.sim_data.num_actions:
             tensor = torch.from_numpy(np.array(data)).to(self.sim_data.device)
         else:
-            raise ValueError(f"The {term_name} Params has wrong type or size, expected int/float/list({self.sim_data.num_actions}), received: {data}.")
+            raise ValueError(
+                f"The {term_name} Params has wrong type or size, expected int/float/list({self.sim_data.num_actions}), received: {data}.")
         return tensor

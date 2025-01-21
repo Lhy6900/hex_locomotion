@@ -3,11 +3,13 @@ from datetime import datetime
 from isaacgym import gymapi
 from isaacgym import gymutil
 from rl2_legged_gym.rl_env import ManagerBasedRLEnv, ManagerBasedRLEnvCfg
-from rl2_legged_gym.utils.helpers import class_to_dict,update_class_from_dict,parse_sim_params,get_load_path,update_cfg_from_args,get_args
+from rl2_legged_gym.utils.helpers import class_to_dict, update_class_from_dict, parse_sim_params, get_load_path, \
+    update_cfg_from_args, get_args
 from DreamWaQ.runners.on_policy_runner import OnPolicyRunner
 from DreamWaQ.modules.actor_critic import ActorCritic
 from visualization.play_helper import play_policy
 import torch
+
 
 def prepare_args(env_cfg: ManagerBasedRLEnvCfg, train_cfg):
     args = get_args()
@@ -15,6 +17,7 @@ def prepare_args(env_cfg: ManagerBasedRLEnvCfg, train_cfg):
     if args.rl_device != env_cfg.sim_data.device:
         print("[NOTICE]Policy and sim are not on the same device. This will leads to lower training speed.")
     return args, env_cfg, train_cfg
+
 
 def launch(env, args, path, train_cfg):
     log_root = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'logs', train_cfg.runner.experiment_name)
@@ -24,6 +27,7 @@ def launch(env, args, path, train_cfg):
     if train_cfg.runner.resume == True and path != None:
         runner.load(path)
     return runner
+
 
 def play(args, path, env_cfg: ManagerBasedRLEnvCfg, train_cfg):
     env_cfg.sim_data.num_envs = min(env_cfg.sim_data.num_envs, 50)
@@ -35,17 +39,17 @@ def play(args, path, env_cfg: ManagerBasedRLEnvCfg, train_cfg):
 
     if path is not None:
         policy.load_state_dict(torch.load(path)['model_state_dict'])
-    play_policy(policy, env, video_path = os.path.join(os.path.dirname(os.path.realpath(path)), "video"))
+    play_policy(policy, env, video_path=os.path.join(os.path.dirname(os.path.realpath(path)), "video"))
+
 
 if __name__ == '__main__':
     # change below lines for your own env
     from DreamWaQ.training_config import RunnerCfg, HexRunnerCfg
     from rl2_legged_gym.envs import base_cfg, ostrich_cfg, hex_cfg
-    # train_cfg = RunnerCfg()
+
     train_cfg = HexRunnerCfg()
-    # env_cfg: ManagerBasedRLEnvCfg = ostrich_cfg
     env_cfg: ManagerBasedRLEnvCfg = hex_cfg
-    path = "logs/test_codes/Jan16_02-51-56_HexMini/model_3000.pt"
+    path = "logs/test_codes/Jan21_06-56-14_HexMini/model_2000.pt"
     # change up lines for your own env
 
     args, env_cfg, train_cfg = prepare_args(env_cfg, train_cfg)

@@ -28,6 +28,7 @@ class ManagerBasedRLEnv:
     """
     def __init__(self, cfg: ManagerBasedRLEnvCfg):
         self.cfg = cfg
+        self.cfg.terrain = Terrain(cfg.sim_data.terrain, cfg.sim_data.num_envs) # 迫不得已在此处同步config
         self.sim_data = cfg.sim_data
         self.gym = gymapi.acquire_gym()
         self.create_sim()
