@@ -4,18 +4,19 @@ import torch
 import os
 import cv2
 
-def play_policy(policy, env, video_path = None, robot_index = 10, joint_index = 2):
+
+def play_policy(policy, env, video_path=None, robot_index=10, joint_index=2):
     logger = Logger(env.dt)
-    stop_state_log = 100 # number of steps before plotting states
+    stop_state_log = 100  # number of steps before plotting states
 
     obs_dict = env.get_observations()  # TODO: check, is this correct on the first step?
     if video_path != None:
         env.record(video_path, "play.mp4", env.max_episode_length)
     with torch.inference_mode():
-        for i in range(2*int(env.max_episode_length)):
+        for i in range(2 * int(env.max_episode_length)):
 
             actions = policy.act_inference(obs_dict)
-            obs_dict, rewards, dones, infos= env.step(actions.detach())
+            obs_dict, rewards, dones, infos = env.step(actions.detach())
 
             if i < stop_state_log:
                 logger.log_states(
@@ -31,6 +32,6 @@ def play_policy(policy, env, video_path = None, robot_index = 10, joint_index = 
                     }
                 )
 
-            elif i==stop_state_log:
+            elif i == stop_state_log:
                 logger.plot_states()
                 print("plotting states")

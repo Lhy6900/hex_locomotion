@@ -31,7 +31,7 @@ def launch(env, args, path, train_cfg):
 
 def play(args, path, env_cfg: ManagerBasedRLEnvCfg, train_cfg):
     env_cfg.sim_data.num_envs = min(env_cfg.sim_data.num_envs, 50)
-    env_cfg.sim_data.headless = False
+    env_cfg.sim_data.headless = True
     env = ManagerBasedRLEnv(env_cfg)
 
     runner = OnPolicyRunner(env, train_cfg, None, device=args.rl_device)
@@ -49,7 +49,7 @@ if __name__ == '__main__':
 
     train_cfg = HexRunnerCfg()
     env_cfg: ManagerBasedRLEnvCfg = hex_cfg
-    path = "logs/test_codes/Jan21_06-56-14_HexMini/model_2000.pt"
+    path = "logs/test_codes/Jan21_16-09-18_HexMini/model_20000.pt"
     # change up lines for your own env
 
     args, env_cfg, train_cfg = prepare_args(env_cfg, train_cfg)

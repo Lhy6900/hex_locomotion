@@ -1,0 +1,115 @@
+import numpy as np
+import mujoco
+import mujoco_viewer
+import time
+
+from scipy.spatial.transform import Rotation as R
+
+from utils.logger import SimpleLogger
+from config.hex_config import Config
+
+
+class Hex:
+    def __init__(self, cfg: Config) -> None:
+        self.cfg = cfg
+        # 蹲着的位置
+        self.init_pos = self.cfg.sim.init_pos
+        # 初始的Kp & Kd
+        self.kp = self.cfg.sim.init_kp
+        self.kd = self.cfg.sim.init_kd
+        # 初始化mujoco
+        self.model = mujoco.MjModel.from_xml_path(self.cfg.sim.xml_path)
+        self.data = mujoco.MjData(self.model)
+        self.viewer = mujoco_viewer.MujocoViewer(self.model, self.data)
+
+        # init buffers
+        self.command = np.zeros(18)
+        self.tau = np.zeros(18)
+        self._dof_pos = np.zeros(18)
+        self._dof_vel = np.zeros(18)
+        self._base_proj_vec = np.zeros(3)
+        self._base_ang_vel = np.zeros(3)
+        self._base_quat = np.zeros(4)
+
+        self.num_lag = self.cfg.sim.send_recv_lag
+        self.lag_buffer = [np.array(self.init_pos) for _ in range(self.num_lag)]
+
+        self.decimation = self.cfg.decimation
+        self.gravity_vec = np.array([0, 0, 1])
+        self.logger = SimpleLogger()
+        self.reset()  # 初始化
+
+    def step(self):
+        for i in range(self.decimation):
+            if self.viewer.is_alive:
+                self.data.ctrl[:] = self.compute_torque()
+                mujoco.mj_step(self.model, self.data)
+                self.viewer.render()
+                self.log()
+
+    def set_motor_command(self, kp, kd, command):
+        self.kp = kp
+        self.kd = kd
+        self.command = self.lag_buffer[0]
+        self.lag_buffer = self.lag_buffer[1:] + [command]
+
+    def compute_torque(self):
+        q = self.data.qpos[7:].copy()
+        dq = self.data.qvel[6:].copy()
+        self.tau = self.kp * (self.command - q) - self.kd * dq
+        return self.tau
+
+    def log(self):
+        self.logger.log('dof_pos', self.dof_pos)
+        self.logger.log('dof_vel', self.dof_vel)
+        self.logger.log('base_quat', self.base_quat)
+        self.logger.log('base_angle', R.from_quat(self.base_quat).as_euler('xyz', degrees=True))
+        self.logger.log('base_ang_vel', self.base_ang_vel)
+        self.logger.log('action', self.command)
+        self.logger.log('dof_torque', self.dof_torque)
+
+    def reset(self):
+        self.data.qpos[0:3] = np.array([0, 0, 0.15])  # 起始的x-y-z
+        self.data.qpos[3:7] = np.array([1, 0, 0, 0])
+        self.data.qpos[7:] = self.init_pos  # 蹲着的关节位置
+        self.data.qvel[:] = np.zeros(24)
+        for i in range(100):
+            self.command = self.init_pos
+            self.step()
+
+    @property
+    def dof_pos(self) -> np.ndarray:
+        self._dof_pos = self.data.qpos[7:].copy()
+        return self._dof_pos.copy()
+
+    @property
+    def dof_vel(self) -> np.ndarray:
+        self._dof_vel = self.data.qvel[6:].copy()
+        return self._dof_vel.copy()
+
+    @property
+    def dof_torque(self) -> np.ndarray:
+        return self.tau.copy()
+
+    @property
+    def base_quat(self) -> np.ndarray:
+        quat = np.zeros(4)
+        quat[0:3] = self.data.qpos[4:7]
+        quat[3] = self.data.qpos[3]
+        self._base_quat = quat
+        return self._base_quat.copy()
+
+    @property
+    def base_ang_vel(self) -> np.ndarray:
+        self._base_ang_vel = self.data.qvel[3:6].copy()
+        return self._base_ang_vel.copy()
+
+    @property
+    def projected_gravity(self) -> np.ndarray:
+        """return the projected gravity vector in world frame"""
+        rot_mat = R.from_quat(self.base_quat).as_matrix()
+        self._base_proj_vec = np.matmul(rot_mat.T, np.array([0, 0, -1]))
+        return self._base_proj_vec.copy()
+
+    def stop(self):
+        self.set_motor_command(0, 0, np.zeros(18))
