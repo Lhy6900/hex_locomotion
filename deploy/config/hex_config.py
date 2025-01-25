@@ -2,8 +2,8 @@ import numpy as np
 
 
 class Config:
-    is_real = False # real robot or not
-    fixed_command = False # True 则不使用手柄，使用下面的固定命令 False 使用手柄
+    is_real = False  # real robot or not
+    fixed_command = False  # True 则不使用手柄，使用下面的固定命令 False 使用手柄
     command = [0.5, 0, 0]
     model_path = "./models/hex/model_10000.pt"
 
@@ -38,7 +38,7 @@ class Config:
     # obs scale
     obs_pose_scale = 1.0
     obs_vel_scale = 0.05
-    obs_action_scale = 0.25 # changed
+    obs_action_scale = 0.25  # changed
     obs_ang_vel_scale = 0.25
     obs_command_scale = np.array([2.0, 2.0, 0.25])
 
@@ -56,8 +56,8 @@ class Config:
         vel_yaw_max = 0.5
 
     class sim:
-        init_kp = 50.0
-        init_kd = 0.5
+        init_kp = 10.0
+        init_kd = 0.
         send_recv_lag = 2  # at rl frequency
         xml_path = '../resources/robots/mini_hex_v2_20250117/mujoco/scene_miniHex_v2.xml'
         # init_pos -> 蹲着的时候的pos

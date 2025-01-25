@@ -1,10 +1,7 @@
 import numpy as np
 import mujoco
 import mujoco_viewer
-import time
-
 from scipy.spatial.transform import Rotation as R
-
 from utils.logger import SimpleLogger
 from config.hex_config import Config
 
@@ -69,7 +66,7 @@ class Hex:
         self.logger.log('dof_torque', self.dof_torque)
 
     def reset(self):
-        self.data.qpos[0:3] = np.array([0, 0, 0.15])  # 起始的x-y-z
+        self.data.qpos[0:3] = np.array([0, 0, 0.10])  # 起始的x-y-z
         self.data.qpos[3:7] = np.array([1, 0, 0, 0])
         self.data.qpos[7:] = self.init_pos  # 蹲着的关节位置
         self.data.qvel[:] = np.zeros(24)

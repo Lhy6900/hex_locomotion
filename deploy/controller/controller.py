@@ -1,12 +1,9 @@
 import warnings
-
 import numpy as np
 from .gamepad_pygame import Gamepad
 import time
-import sys
 from pathlib import Path
 from config.hex_config import Config
-from utils.visualize import visualize_helper
 
 
 class BaseController:
@@ -32,7 +29,6 @@ class BaseController:
             except:
                 self.cfg.fixed_command = True
                 warnings.warn("Gamepad Not Found, Using Fixed Default Command !")
-
 
     def load_policy(self, *args):
         raise NotImplementedError
@@ -106,7 +102,7 @@ class BaseController:
                 self._robot.stop()
                 raise Exception("Emergency Stop!")
 
-            self.step(self.cfg.stand_kp, self.cfg.stand_kd, self.default_pos) # 稳定在default position
+            self.step(self.cfg.stand_kp, self.cfg.stand_kd, self.default_pos)  # 稳定在default position
             self.policy_output = np.zeros(18)
 
     def stand_down(self):
@@ -125,7 +121,6 @@ class BaseController:
 
             self.step(self.cfg.stand_kp, self.cfg.stand_kd, action)
             self.policy_output = np.zeros(18)
-
 
     def get_gamepad_command(self):
         if not self.cfg.fixed_command:
