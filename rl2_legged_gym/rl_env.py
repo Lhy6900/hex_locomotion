@@ -183,9 +183,10 @@ class ManagerBasedRLEnv:
         self.command_manager.apply()
         # step interval&tirgger events
         self.event_manager.apply()
-        # compute observations
+        # compute observations 更新观察值
         self.robot_data.obs = self.obs_manager.compute()# note: done after reset to get the correct observations for reset envs
         # post prepared quantities
+        self.robot_data.last_last_action = self.robot_data.last_action[:].clone()
         self.robot_data.last_action[:] = self.robot_data.action[:].clone()
         self.robot_data.last_dof_vel[:] = self.robot_data.dof_vel[:].clone()
         self.robot_data.last_root_vel[:] = self.robot_data.root_state[:, 7:13].clone()

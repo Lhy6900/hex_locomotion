@@ -1,3 +1,10 @@
+import logging
+import logging.handlers
+import queue
+import threading
+import time
+
+
 class SimpleLogger(dict):
     def __init__(self) -> None:
         super().__init__()
@@ -13,12 +20,3 @@ class SimpleLogger(dict):
     
     def clear(self):
         self.clear()
-    
-    
-if __name__ == '__main__':
-    sl = SimpleLogger()
-    sl.log('a', 1)
-    sl.log('a', 2)
-    sl.log('b', 3)
-    sl.log('b', 4)
-    print(sl)

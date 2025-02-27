@@ -1,12 +1,13 @@
 import os
 import sys
+
 current_file_path = os.path.abspath(__file__)
-sys.path.append("/"+current_file_path.strip("deploy/deploy.py"))
+sys.path.append("/" + current_file_path.strip("deploy/deploy.py"))
+from DreamWaQ.modules.actor_critic import ActorCriticWithSensorSimulator
 
 import numpy as np
 import torch
 
-from DreamWaQ.modules import ActorCritic
 from controller.controller import BaseController
 from config.hex_config import Config
 
@@ -15,18 +16,21 @@ class HexController(BaseController):
     def __init__(self, cfg: Config) -> None:
         super().__init__(cfg)
         self.obs_his = np.zeros((self.cfg.num_obs_his, self.cfg.num_obs))
-        self.policy = ActorCritic(
+        self.policy = ActorCriticWithSensorSimulator(
             num_obs=self.cfg.num_obs,
             num_privileged_obs=self.cfg.num_critic_obs,
+            num_actions=self.cfg.num_actions,
             num_history=self.cfg.num_obs_his,
-            num_est=3,
-            num_actions=18
+            activation="elu",
+            actor_hidden_dims=[512, 256, 128],  # TODO 改从config读入
+            critic_hidden_dims=[512, 256, 128],  # TODO 改从config读入
+            state_estimation_type=["none"]
         )
-
         loaded_dict = torch.load(self.cfg.model_path, map_location='mps', weights_only=True)
         self.policy.load_state_dict(loaded_dict['model_state_dict'])
 
-    def processing_observation(self, base_ang_vel, projected_gravity, gamepad_command, dof_pos, dof_vel, last_action):
+    def processing_observation(self, base_ang_vel, base_lin_vel, projected_gravity, gamepad_command, dof_pos, dof_vel,
+                               last_action):
         if self.cfg.fixed_command:
             command = self.cfg.command
         else:
@@ -39,9 +43,10 @@ class HexController(BaseController):
             (
                 last_action * self.cfg.obs_action_scale,
                 base_ang_vel * self.cfg.obs_ang_vel_scale,
+                base_lin_vel * self.cfg.obs_lin_vel_scale,
                 command * self.cfg.obs_command_scale,
-                obs_dof_pos * self.cfg.obs_pose_scale,
-                dof_vel * self.cfg.obs_vel_scale,
+                obs_dof_pos * self.cfg.obs_dof_pos_scale,
+                dof_vel * self.cfg.obs_dof_vel_scale,
                 projected_gravity,
             )
         )
@@ -74,6 +79,6 @@ class HexController(BaseController):
 
 
 if __name__ == '__main__':
-    cfg = Config() # 实例化Config
+    cfg = Config()  # 实例化Config
     con = HexController(cfg=cfg)
     con.run()

@@ -1,25 +1,25 @@
-import numpy as np
 import torch
 import torch.nn as nn
 from torch.distributions import Normal
-from .state_estimator import VAE
+
+from .state_estimator import VAE, SensorSimulator
 
 
 class ActorCritic(nn.Module):
     def __init__(
-        self,
-        num_obs,
-        num_privileged_obs,
-        num_actions=12,
-        num_latent=16,
-        num_history=20,
-        num_est=3,
-        activation="elu",
-        actor_hidden_dims=[512, 256, 128],
-        critic_hidden_dims=[512, 256, 128],
-        encoder_hidden_dims=[256, 128, 64],
-        decoder_hidden_dims=[64, 128, 256],
-        init_noise_std=1.0,
+            self,
+            num_obs,
+            num_privileged_obs,
+            num_actions=12,
+            num_latent=16,
+            num_history=20,
+            num_est=3,
+            activation="elu",
+            actor_hidden_dims=[512, 256, 128],
+            critic_hidden_dims=[512, 256, 128],
+            encoder_hidden_dims=[256, 128, 64],
+            decoder_hidden_dims=[64, 128, 256],
+            init_noise_std=1.0,
     ):
         super().__init__()
 
@@ -46,7 +46,7 @@ class ActorCritic(nn.Module):
         :input = obs + latent + estimated_vel
         :output = actions
         """
-        
+
         real_vel = 3
         self.critic = Critic(
             input_size=num_obs + real_vel + num_privileged_obs,
@@ -60,7 +60,7 @@ class ActorCritic(nn.Module):
         """
 
         self.distribution = None
-        
+
         # 在确定代码无误后，禁用参数验证可以略微提高性能
         Normal.set_default_validate_args = False
 
@@ -69,7 +69,7 @@ class ActorCritic(nn.Module):
         # self.critic.apply(init_orhtogonal)
         self.pre_std = torch.ones(1)
 
-    #! rollout 的时候需要随机性, 这里是 bootstrap
+    # ! rollout 的时候需要随机性, 这里是 bootstrap
     def act_student(self, obs, obs_history):
         """
         :obs_dict: obs, obs_history
@@ -78,7 +78,7 @@ class ActorCritic(nn.Module):
         """
         [z, est], [latent_mu, latent_var, est_mu, est_var] = self.vae.sample(obs_history)
         latent_and_estimated = torch.cat([z, est], dim=1)
-        input = torch.cat([obs,latent_and_estimated],dim=1)
+        input = torch.cat([obs, latent_and_estimated], dim=1)
         action_mean = self.actor.forward(input)
         self.update_distribution(action_mean)
         return self.distribution.sample()
@@ -107,64 +107,62 @@ class ActorCritic(nn.Module):
     def act_inference(self, obs_dict):
         latent_mu, est_mu = self.vae.inference(obs_dict["obs_history"])
         latent = torch.cat([latent_mu, est_mu], dim=1)
-        input = torch.cat([obs_dict["obs"], latent],dim=1)
+        input = torch.cat([obs_dict["obs"], latent], dim=1)
         return self.actor.forward(input)
-    
+
     def act_inference_vae(self, obs_dict):
         action = self.vae.inference_action(obs_dict["obs_history"])
         return action
 
     def evaluate(self, obs, privileged_observations, vel):
         obs = torch.cat([obs, vel], dim=-1)
-        input = torch.cat([obs, privileged_observations],dim=1)
+        input = torch.cat([obs, privileged_observations], dim=1)
         value = self.critic.forward(input)
         return value
-    
+
     def update_distribution(self, mean):
-        self.distribution = Normal(mean, mean*0. + self.std)
+        self.distribution = Normal(mean, mean * 0. + self.std)
+
 
 class Actor(nn.Module):
     def __init__(
-        self, input_size, output_size, activation, hidden_dims=[512, 256, 128]
+            self, input_size, output_size, activation, hidden_dims=[512, 256, 128]
     ):
         super().__init__()
         self.input_size = input_size
         self.output_size = output_size
         self.activation = activation
 
-        module = []
-        module.append(nn.Linear(self.input_size, hidden_dims[0]))
-        module.append(self.activation)
+        module = [nn.Linear(self.input_size, hidden_dims[0]), self.activation]
+
         for i in range(len(hidden_dims) - 1):
             module.append(nn.Linear(hidden_dims[i], hidden_dims[i + 1]))
             module.append(self.activation)
         module.append(nn.Linear(hidden_dims[-1], self.output_size))
         self.net = nn.Sequential(*module)
 
-    def forward(self, input):
-        return self.net(input)
+    def forward(self, inputs):  # input -> build-in name
+        return self.net(inputs)
 
 
 class Critic(nn.Module):
     def __init__(
-        self, input_size, output_size, activation, hidden_dims=[512, 256, 128]
+            self, input_size, output_size, activation, hidden_dims=[512, 256, 128]
     ):
         super().__init__()
         self.input_size = input_size
         self.output_size = output_size
         self.activation = activation
 
-        module = []
-        module.append(nn.Linear(self.input_size, hidden_dims[0]))
-        module.append(self.activation)
+        module = [nn.Linear(self.input_size, hidden_dims[0]), self.activation]
         for i in range(len(hidden_dims) - 1):
             module.append(nn.Linear(hidden_dims[i], hidden_dims[i + 1]))
             module.append(self.activation)
         module.append(nn.Linear(hidden_dims[-1], self.output_size))
         self.net = nn.Sequential(*module)
 
-    def forward(self, input):
-        return self.net(input)
+    def forward(self, inputs):  # input -> build-in name
+        return self.net(inputs)
 
 
 def get_activation(act_name):
@@ -188,7 +186,125 @@ def get_activation(act_name):
         print("invalid activation function!")
         return None
 
+
 def init_orhtogonal(m):
     if isinstance(m, nn.Linear):
         nn.init.orthogonal_(m.weight)
         m.bias.data.fill_(0.01)
+
+
+class ActorCriticWithSensorSimulator(ActorCritic):
+    def __init__(
+            self,
+            num_obs,
+            num_privileged_obs,
+            num_actions,
+            num_history,
+            activation,
+            actor_hidden_dims,
+            critic_hidden_dims,
+            state_estimation_type,
+            init_noise_std=1.0,
+    ):
+        super().__init__(num_obs, num_privileged_obs)  # 如果ActorCritic能写成虚拟类就好了
+        self.std = nn.Parameter(init_noise_std * torch.ones(num_actions))
+        Normal.set_default_validate_args = False
+        self.state_estimation_flag = False
+
+        if 'none' in state_estimation_type:
+            state_estimation_type.remove('none')  # remove 'none'
+
+        self.supported_states = dict({
+            "none": 0,
+            "base_ang_vel": 3,
+            "base_force": 3,
+            "base_height": 1,
+            "base_lin_vel": 3,
+            "calf_angular_velocity": 6 * 3,
+            "calf_force": 6 * 3,
+            "calf_linear_velocity": 6 * 3,
+            "calf_position": 6 * 3,
+            "foot_angular_velocity": 6 * 3,
+            "foot_force": 6 * 3,
+            "foot_linear_velocity": 6 * 3,
+            "foot_position": 6 * 3
+        })
+
+        if len(state_estimation_type) > 0:
+            self.state_estimation_flag = True
+            # 处理状态估计
+            assert all(state in self.supported_states for state in state_estimation_type)
+            print(f"Estimation: {state_estimation_type}")
+
+            state_estimation_dim_dict = {state: self.supported_states[state] for state in state_estimation_type}
+            # 首字母排序
+            self.state_estimation_dim_dict = dict(sorted(state_estimation_dim_dict.items(), key=lambda x: x[0]))
+
+            self.activation = get_activation(activation)
+
+            self.sensor_simulator = SensorSimulator(
+                num_obs=num_obs,
+                num_history=num_history,
+                state_estimation_dim_dict=self.state_estimation_dim_dict,
+                hidden_dims=256,  # TODO 改从config读入
+                use_moe=False,  # TODO 改从config读入
+                use_transformer=False,  # TODO 改从config读入
+                use_vae=False,  # 类 dreamwaq TODO 改从config读入
+                use_separate_dnn=False,  # 单独分开的dnn TODO 改从config读入
+            )
+            total_estimation_dim = self.sensor_simulator.total_state_estimation_dim
+        else:
+            print(f"No Estimation")
+            total_estimation_dim = 0
+
+        self.actor = Actor(
+            input_size=num_obs + total_estimation_dim,
+            output_size=num_actions,
+            activation=self.activation,
+            hidden_dims=actor_hidden_dims,
+        )
+
+        self.critic = Critic(
+            input_size=num_obs + num_privileged_obs + total_estimation_dim,
+            output_size=1,
+            activation=self.activation,
+            hidden_dims=critic_hidden_dims,
+        )
+
+    def forward(self):
+        pass
+
+    def state_estimate(self, obs_history):
+        state_estimation = self.sensor_simulator(obs_history)
+        return state_estimation
+
+    def get_actor_output(self, obs, obs_history):
+        if self.state_estimation_flag:
+            state_estimation = self.state_estimate(obs_history=obs_history)
+            obs = torch.cat([obs, state_estimation], dim=1)  # sequence -> state_estimation_type
+
+        action_mean = self.actor(obs)
+        self.update_distribution(action_mean)
+        return self.distribution.sample()
+
+    def get_critic_output(self, obs, privileged_obs, estimation_values):
+        if self.state_estimation_flag:
+            obs = torch.cat([obs, privileged_obs, estimation_values], dim=1)
+        else:
+            obs = torch.cat([obs, privileged_obs], dim=1)
+
+        return self.critic(obs)
+
+    def act_inference(self, obs_dict):
+        obs = obs_dict["obs"]
+        if self.state_estimation_flag:
+            state_estimation = self.sensor_simulator(obs_dict["obs_history"])
+            obs = torch.cat([obs, state_estimation], dim=1)  # sequence -> state_estimation_type
+
+        action_mean = self.actor(obs)
+        self.update_distribution(action_mean)
+        return self.distribution.sample()
+
+    @property
+    def num_states(self):
+        return sum(self.supported_states.values())

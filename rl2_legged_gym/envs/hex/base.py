@@ -20,9 +20,11 @@ class HexSimData(SimData):
         mesh_type = 'trimesh'
 
     class asset(SimData.asset):
-        file = f"{LEGGED_GYM_ROOT_DIR}/resources/robots/mini_hex_v2_20250117/urdf/mini_hex_v2.urdf"
+        # file = f"{LEGGED_GYM_ROOT_DIR}/resources/robots/mini_hex_v2_20250117/urdf/mini_hex_v2.urdf"
+        file = f"{LEGGED_GYM_ROOT_DIR}/resources/robots/mini_hex_v2_20250117/urdf/mini_hex_v2_with_foot.urdf"
         name = "hex_mini"  # actor name
         foot_name = ["foot"]  # name of the feet bodies, used to index body state and contact force tensors
+        calf_name = ["calf"]  # 为什么用calf来算接触力？因为new hex的urdf绑定上foot，isaac gym内部有bug，暂时绑定在calf上
         penalize_contacts_on = ["calf", "thigh", "hip"]  # > 0.1
         terminate_after_contacts_on = ["trunk"]  # > 1
         self_collisions = 0  # 1 to disable, 0 to enable...bitwise filter
@@ -72,42 +74,78 @@ class Reward:
     tracking_lin_vel = RewardTerm(basic_reward.tracking_lin_vel, 1.0, {"sigma": 0.25})
     tracking_ang_vel = RewardTerm(basic_reward.tracking_ang_vel, 0.5, {"sigma": 0.25})
     lin_vel_z = RewardTerm(basic_reward.lin_vel_z, -2.0)
-    ang_vel_xy = RewardTerm(basic_reward.ang_vel_xy, -0.05)
+    ang_vel_xy = RewardTerm(basic_reward.ang_vel_xy, -0.2)
     orientation = RewardTerm(basic_reward.orientation, -0.5)
-    dof_acc = RewardTerm(basic_reward.dof_acc, -2.5e-7)
-    action_rate = RewardTerm(basic_reward.action_rate, -0.01)
+    dof_acc = RewardTerm(basic_reward.dof_acc, -2.5e-7)  # 加速度
     pos_limit = RewardTerm(basic_reward.dof_pos_limits, -5.0)
     body_height = RewardTerm(basic_reward.base_height, -2.0)
     collision = RewardTerm(basic_reward.collision, -3e-2)
-    termination = RewardTerm(basic_reward.termination, 0)
+    termination = RewardTerm(basic_reward.termination, -1e-7)
+    gait = RewardTerm(hex_reward.reward_gait, weight=-5e-2)
+    action_smoothness_1 = RewardTerm(hex_reward.reward_action_smoothness_1, -0.01)  # 一阶平滑
+    action_smoothness_2 = RewardTerm(hex_reward.reward_action_smoothness_2, -0.01)  # 二阶平滑
+    # TODO
     # feet_air_time = RewardTerm(basic_reward.feet_air_time, weight=0.05)
     # feet_slip = RewardTerm(basic_reward.feet_slip, weight=-0.05)
-    gait = RewardTerm(hex_reward.reward_gait, weight=-1e-3)
-    # action_smoothness_2 = RewardTerm(reward_action_smoothness_2, -0.01)
 
 
-# obs
-ang_vel = ObservationTerm(basic_obs.base_ang_vel, noise=noise.uniform_noise(), scale=0.25)
-dof_pos = ObservationTerm(basic_obs.dof_pos, noise=noise.uniform_noise(), scale=1.0)
-dof_vel = ObservationTerm(basic_obs.dof_vel, noise=noise.uniform_noise(), scale=0.05)
-actions = ObservationTerm(basic_obs.action, scale=0.25)
-proj_gravity = ObservationTerm(basic_obs.projected_gravity, noise=noise.uniform_noise(), scale=1.0)
-cmd = ObservationTerm(basic_obs.command, scale=torch.tensor([2.0, 2.0, 0.25]))
-obs_his = ObservationTerm(basic_obs.obs_history, scale=1.0, cfg={"num_his": 6, "num_obs": 63})
-lin_vel = ObservationTerm(basic_obs.base_lin_vel, scale=1.0)
+# Actor Ovservations
+lin_vel = ObservationTerm(basic_obs.base_lin_vel, noise=noise.uniform_noise(min=0.5, max=0.5), scale=1.0)  # IMU 3
+ang_vel = ObservationTerm(basic_obs.base_ang_vel, noise=noise.uniform_noise(min=0.5, max=0.5), scale=1.0)  # 3
+proj_gravity = ObservationTerm(basic_obs.projected_gravity, noise=noise.uniform_noise(min=0.5, max=0.5), scale=1.0)  # 3
+dof_pos = ObservationTerm(basic_obs.dof_pos, noise=noise.uniform_noise(min=0.5, max=0.5), scale=1.0)  # dof feedback 18
+dof_vel = ObservationTerm(basic_obs.dof_vel, noise=noise.uniform_noise(min=0.5, max=0.5), scale=1.0)  # 18
+actions = ObservationTerm(basic_obs.action, scale=1.0)  # actor output 18
+cmd = ObservationTerm(basic_obs.command, scale=torch.tensor([1.0, 1.0, 1.0]))  # command 3
+obs_his = ObservationTerm(basic_obs.obs_history, scale=1.0, cfg={"num_his": 6, "num_obs": 66})  # history 3*3+18*3+3=66
 
-# maybe privileged obs
-com_displacement = ObservationTerm(basic_obs.com_displacement)
-base_lin_vel = ObservationTerm(basic_obs.base_lin_vel)
+# State Estimation -> Ground Truth
+# base
+base_ang_vel = ObservationTerm(basic_obs.base_ang_vel, scale=1.0)
+base_force = ObservationTerm(hex_obs.base_force, scale=1.0)
+base_height = ObservationTerm(basic_obs.base_height, scale=1.0)
+base_lin_vel = ObservationTerm(basic_obs.base_lin_vel, scale=1.0)
+# calf
+calf_ang_vel = ObservationTerm(hex_obs.calf_angular_velocity, scale=1.0)
+calf_force = ObservationTerm(hex_obs.calf_force, scale=1.0)
+calf_lin_vel = ObservationTerm(hex_obs.calf_linear_velocity, scale=1.0)
+calf_position = ObservationTerm(hex_obs.calf_position, scale=1.0)
+# foot
+foot_ang_vel = ObservationTerm(hex_obs.foot_angular_velocity, scale=1.0)
+foot_force = ObservationTerm(hex_obs.foot_force, scale=1.0)
+foot_lin_vel = ObservationTerm(hex_obs.foot_linear_velocity, scale=1.0)
+foot_position = ObservationTerm(hex_obs.foot_position, scale=1.0)
 
+# Critic Observations
+privileged_com_displacement = ObservationTerm(basic_obs.com_displacement)
+privileged_lin_vel = ObservationTerm(basic_obs.base_lin_vel)
 
-# 还缺一个地形高度
 
 class Observation:
-    obs = ObservationGroup(ang_vel, proj_gravity, cmd, dof_pos, dof_vel, actions)
-    privileged_obs = ObservationGroup(com_displacement, base_lin_vel)
+    # TODO 必须注意，一个obs group里面的顺序是按照首字母排序的
+    obs = ObservationGroup(lin_vel, ang_vel, proj_gravity, dof_pos, dof_vel, actions, cmd)
     obs_history = ObservationGroup(obs_his)
-    base_vel = ObservationGroup(lin_vel)
+    state_estimation = ObservationGroup(
+        # 现在支持的状态估计量
+        base_ang_vel,
+        base_force,
+        base_height,
+        base_lin_vel,
+        calf_ang_vel,
+        calf_force,
+        calf_lin_vel,
+        calf_position,
+        foot_ang_vel,
+        foot_force,
+        foot_lin_vel,
+        foot_position
+    )
+    privileged_obs = ObservationGroup(privileged_com_displacement, privileged_lin_vel)
+
+    print(
+        f"obs sequence:\n\tactor observation{sorted([key for key in obs.__dict__.keys() if key != 'concatenate_terms'])}\n\t"
+        f"state_estimation_obs (already supported):{sorted([key for key in state_estimation.__dict__.keys() if key != 'concatenate_terms'])}\n\t"
+        f"privileged_obs:{sorted([key for key in privileged_obs.__dict__.keys() if key != 'concatenate_terms'])}")
 
 
 class Event:
@@ -145,7 +183,7 @@ class Action:
     scale = np.ones(num_actions, dtype=np.float32) * action_scale  # action scale
     scale[[0, 3, 6, 9, 12, 15]] *= hip_action_scale
     actions_scale = ActionScaleTerm(scale, 10.0)
-    action_compute = ActionComputeTerm(control_type="P", kp=20.0, kd=0.5)
+    action_compute = ActionComputeTerm(control_type="P", kp=20.0, kd=0.75)
 
 
 class Command:

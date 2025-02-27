@@ -69,12 +69,13 @@ class BaseController:
         self._robot.set_motor_command(kp, kd, motor_cmd)
         self._robot.step()
         self.obs = self.processing_observation(
-            np.array(self._robot.base_ang_vel),
-            np.array(self._robot.projected_gravity),
-            self.get_gamepad_command(),
-            np.array(self._robot.dof_pos),
-            np.array(self._robot.dof_vel),
-            self.policy_output
+            base_ang_vel=np.array(self._robot.base_ang_vel),
+            base_lin_vel=np.array(self._robot.base_lin_vel),
+            projected_gravity=np.array(self._robot.projected_gravity),
+            gamepad_command=self.get_gamepad_command(),
+            dof_pos=np.array(self._robot.dof_pos),
+            dof_vel=np.array(self._robot.dof_vel),
+            last_action=self.policy_output
         )
         self.policy_output = self.load_policy(self.obs)
         self.action = self.processing_action(self.policy_output)

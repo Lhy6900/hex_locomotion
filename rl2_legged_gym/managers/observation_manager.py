@@ -5,6 +5,7 @@ from prettytable import PrettyTable
 from rl2_legged_gym.data import SimData, RobotData
 from rl2_legged_gym.managers.manager_term_cfg import ObservationTerm, ObservationGroup
 
+
 class ObservationManager:
     """Manager for computing observations.
 
@@ -81,7 +82,7 @@ class ObservationManager:
         # otherwise return a dict with observations of all groups
         return obs_buffer
 
-    def compute_group(self, terms, concatenated): 
+    def compute_group(self, terms, concatenated):
         """Computes the observations for a given group.
 
         The following steps are performed for each observation term:
@@ -110,15 +111,18 @@ class ObservationManager:
             if term.noise != None:
                 this_obs = term.noise(this_obs)
             if term.clip > 0:
-                this_obs.clip(min = -term.clip, max = term.clip)
+                this_obs.clip(min=-term.clip, max=term.clip)
             this_obs *= term.scale
+            if "force" in term.func.__name__ or "height" in term.func.__name__ or "velocity" in term.func.__name__ or "position" in term.func.__name__:
+                # 我只想改estimation的部分
+                this_obs = this_obs.view(this_obs.shape[0], -1)
             obs[term.func.__name__] = this_obs
 
+        obs = dict(sorted(obs.items(), key=lambda x: x[0]))  # 保证顺序，dict原本不保证顺序
         if concatenated:
             return torch.cat(list(obs.values()), dim=-1)
         else:
             return obs
-
 
     def reset(self, env_ids) -> Dict[str, torch.Tensor]:
         return {}
@@ -147,7 +151,7 @@ class ObservationManager:
                 terms = self._prepare_terms(group)
                 self.groups.append((name, terms, group.concatenate_terms))
 
-    def _prepare_terms(self, group:ObservationGroup):
+    def _prepare_terms(self, group: ObservationGroup):
         attributes = dir(group)
         members = [name for name in attributes if
                    isinstance(getattr(group, name), ObservationTerm)

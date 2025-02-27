@@ -26,6 +26,7 @@ class Hex:
         self._dof_vel = np.zeros(18)
         self._base_proj_vec = np.zeros(3)
         self._base_ang_vel = np.zeros(3)
+        self._base_lin_vel = np.zeros(3)
         self._base_quat = np.zeros(4)
 
         self.num_lag = self.cfg.sim.send_recv_lag
@@ -100,6 +101,12 @@ class Hex:
     def base_ang_vel(self) -> np.ndarray:
         self._base_ang_vel = self.data.qvel[3:6].copy()
         return self._base_ang_vel.copy()
+
+    @property
+    def base_lin_vel(self) -> np.ndarray:
+        rotation_mat_b2w = R.from_quat(self._base_quat).as_matrix()
+        self._base_lin_vel = (rotation_mat_b2w.T.copy() @ self.data.qvel[0:3])
+        return self._base_lin_vel.copy()
 
     @property
     def projected_gravity(self) -> np.ndarray:

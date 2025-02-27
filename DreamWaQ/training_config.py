@@ -80,7 +80,9 @@ class RunnerCfg(BasicRunnerCfg):
 
 class HexRunnerCfg(BasicRunnerCfg):
     class algorithm(BasicRunnerCfg.algorithm):
-        vae_learning_rate = 5.e-4
+        learning_rate = 1.e-3
+        state_estimator_learning_rate = 1.e-4
+        vae_learning_rate = 5.e-4 # for dreamwaq series
         kl_weight = 1.
 
     class policy:
@@ -98,7 +100,7 @@ class HexRunnerCfg(BasicRunnerCfg):
 
     class runner:
         run_name = 'HexMini'
-        experiment_name = 'test_codes'
+        experiment_name = 'Pure PPO'
 
         num_steps_per_env = 40  # per iteration
         max_iterations = 20000  # number of policy updates

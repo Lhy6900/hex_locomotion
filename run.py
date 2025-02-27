@@ -1,12 +1,9 @@
 import os
 from datetime import datetime
-from isaacgym import gymapi
-from isaacgym import gymutil
 from rl2_legged_gym.rl_env import ManagerBasedRLEnv, ManagerBasedRLEnvCfg
 from rl2_legged_gym.utils.helpers import class_to_dict, update_class_from_dict, parse_sim_params, get_load_path, \
     update_cfg_from_args, get_args
-from DreamWaQ.runners.on_policy_runner import OnPolicyRunner
-from DreamWaQ.modules.actor_critic import ActorCritic
+from DreamWaQ.runners.on_policy_runner import OnPolicyRunner, HexOnPolicyRunner
 from visualization.play_helper import play_policy
 import torch
 
@@ -22,19 +19,24 @@ def prepare_args(env_cfg: ManagerBasedRLEnvCfg, train_cfg):
 def launch(env, args, path, train_cfg):
     log_root = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'logs', train_cfg.runner.experiment_name)
     log_dir = os.path.join(log_root, datetime.now().strftime('%b%d_%H-%M-%S') + '_' + train_cfg.runner.run_name)
-
-    runner = OnPolicyRunner(env, train_cfg, log_dir, device=args.rl_device)
+    # TODO 把这个东西，在代码完成后，写到args里面
+    state_estimation_type = ["base_force", "calf_force", "base_height"]
+    state_estimation_type = ["none"]
+    runner = HexOnPolicyRunner(env, train_cfg, log_dir, state_estimation_type=state_estimation_type,
+                               device=args.rl_device)
     if train_cfg.runner.resume == True and path != None:
         runner.load(path)
     return runner
 
 
 def play(args, path, env_cfg: ManagerBasedRLEnvCfg, train_cfg):
-    env_cfg.sim_data.num_envs = min(env_cfg.sim_data.num_envs, 50)
-    env_cfg.sim_data.headless = True
+    env_cfg.sim_data.num_envs = min(env_cfg.sim_data.num_envs, 64)
+    env_cfg.sim_data.headless = False
     env = ManagerBasedRLEnv(env_cfg)
 
-    runner = OnPolicyRunner(env, train_cfg, None, device=args.rl_device)
+    state_estimation_type = ["none"]
+    runner = HexOnPolicyRunner(env, train_cfg, None, device=args.rl_device,
+                               state_estimation_type=state_estimation_type)  # TODO 待修改
     policy = runner.policy
 
     if path is not None:
@@ -49,7 +51,7 @@ if __name__ == '__main__':
 
     train_cfg = HexRunnerCfg()
     env_cfg: ManagerBasedRLEnvCfg = hex_cfg
-    path = "logs/test_codes/Jan21_16-09-18_HexMini/model_20000.pt"
+    path = "logs/Pure PPO/Feb24_03-53-52_HexMini/model_4000.pt"
     # change up lines for your own env
 
     args, env_cfg, train_cfg = prepare_args(env_cfg, train_cfg)

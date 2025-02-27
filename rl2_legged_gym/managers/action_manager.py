@@ -111,6 +111,7 @@ class ActionManager:
         return torque
 
     def reset(self, env_ids) -> Dict[str, torch.Tensor]:
+        self.robot_data.last_last_action[env_ids] *= 0
         self.robot_data.last_action[env_ids] *= 0
         self.robot_data.action[env_ids] *= 0
         self.robot_data.torque[env_ids] *= 0

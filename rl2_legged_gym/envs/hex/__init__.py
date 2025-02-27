@@ -5,3 +5,4 @@
 """
 from .action import *
 from .reward import *
+from .observation import *
