@@ -1,9 +1,11 @@
+import threading
 import warnings
 import numpy as np
-from .gamepad_pygame import Gamepad
+
 import time
 from pathlib import Path
 from config.hex_config import Config
+import platform
 
 
 class BaseController:
@@ -24,8 +26,16 @@ class BaseController:
         self.default_pos = self.cfg.default_pos
 
         if not self.cfg.fixed_command:
+            self.MAC = True if platform.system() == 'Darwin' else False
             try:
-                self.gp = Gamepad(self.cfg.gamepad)
+                if self.MAC:
+                    from .gamepad_pygame import GamepadPygame
+                    self.gp = GamepadPygame(self.cfg.gamepad)
+                else:
+                    from .gamepad import Gamepad
+                    self.gp = Gamepad(self.cfg.gamepad)
+                    self.gp_thread = threading.Thread(target=self.gp.run_thread)
+                    self.gp_thread.start()
             except:
                 self.cfg.fixed_command = True
                 warnings.warn("Gamepad Not Found, Using Fixed Default Command !")
@@ -48,9 +58,9 @@ class BaseController:
             self.step(self.cfg.kp, self.cfg.kd, self.action)
 
             np.savez(f"./data/temp_log_gamepad.npz", **self._robot.logger)
-            if not self.cfg.fixed_command and self.gp.b_pressed:
+            if (not self.cfg.fixed_command) and self.gp.connected and self.gp.b_pressed:
                 break
-            if not self.cfg.fixed_command and self.gp.a_pressed:
+            if (not self.cfg.fixed_command) and self.gp.connected and self.gp.a_pressed:
                 self.stand_down()
                 break
 
@@ -70,7 +80,6 @@ class BaseController:
         self._robot.step()
         self.obs = self.processing_observation(
             base_ang_vel=np.array(self._robot.base_ang_vel),
-            base_lin_vel=np.array(self._robot.base_lin_vel),
             projected_gravity=np.array(self._robot.projected_gravity),
             gamepad_command=self.get_gamepad_command(),
             dof_pos=np.array(self._robot.dof_pos),
@@ -88,9 +97,9 @@ class BaseController:
         current_joint_angle = np.array(self._robot.dof_pos)
 
         for t in np.arange(0, stand_time, self.dt):
-            if not self.cfg.fixed_command and self.gp.b_pressed:
+            if (not self.cfg.fixed_command) and self.gp.connected and self.gp.b_pressed:
                 self._robot.stop()
-                raise Exception("Emergency Stop!")
+                raise ValueError("Emergency Stop!")
 
             blend_ratio = min(t / stand_time, 1)
             action = blend_ratio * self.default_pos + (1 - blend_ratio) * current_joint_angle
@@ -99,9 +108,9 @@ class BaseController:
             self.policy_output = np.zeros(18)
 
         for _ in np.arange(0, wait_time, self.dt):
-            if not self.cfg.fixed_command and self.gp.b_pressed:
+            if (not self.cfg.fixed_command) and self.gp.connected and self.gp.b_pressed:
                 self._robot.stop()
-                raise Exception("Emergency Stop!")
+                raise ValueError("Emergency Stop!")
 
             self.step(self.cfg.stand_kp, self.cfg.stand_kd, self.default_pos)  # 稳定在default position
             self.policy_output = np.zeros(18)
@@ -113,7 +122,7 @@ class BaseController:
         current_joint_angle = np.array(self._robot.dof_pos)
 
         for t in np.arange(0, stand_time, self.dt):
-            if not self.cfg.fixed_command and self.gp.b_pressed:
+            if (not self.cfg.fixed_command) and self.gp.connected and self.gp.b_pressed:
                 self._robot.stop()
                 raise Exception("Emergency Stop!")
 
@@ -124,8 +133,9 @@ class BaseController:
             self.policy_output = np.zeros(18)
 
     def get_gamepad_command(self):
-        if not self.cfg.fixed_command:
-            self.gp.update()
+        if not self.cfg.fixed_command and self.gp.connected:
+            if self.MAC:
+                self.gp.update()
             return np.array([self.gp.vel_x, self.gp.vel_y, self.gp.vel_yaw])
         else:
             return self.cfg.command

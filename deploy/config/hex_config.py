@@ -3,16 +3,16 @@ import numpy as np
 
 class Config:
     is_real = False  # real robot or not
-    fixed_command = False  # True 则不使用手柄，使用下面的固定命令 False 使用手柄
-    command = [0, 0, 0]
-    model_path = "./models/pure_ppo/model_20000.pt"
+    fixed_command = True  # True 则不使用手柄，使用下面的固定命令 False 使用手柄
+    command = [0.8, 0, 0]
+    model_path = "./models/model_6000.pt"
 
     # control params
     dt = 0.005
     decimation = 4
     # kp & kd during stand up
-    stand_kp = 50.0
-    stand_kd = 1.0
+    stand_kp = 30.0
+    stand_kd = 0.8
     # kp & kd during walking
     kp = 20.
     kd = 0.75
@@ -31,18 +31,17 @@ class Config:
     ])
 
     # obs num
-    num_obs = 66  # 注意obs之间的顺序
+    num_obs = 63  # 注意obs之间的顺序
     num_obs_his = 6
     num_critic_obs = 3 + 3  # com_displacement lin_vel, only for init
     num_actions = 18
 
     # obs scale
-    obs_action_scale = 0.25  # changed
-    obs_ang_vel_scale = 0.25
-    obs_lin_vel_scale = 1.0
-    obs_dof_vel_scale = 0.05
+    obs_action_scale = 1.0  # changed
+    obs_ang_vel_scale = 1.0
+    obs_dof_vel_scale = 1.0
     obs_dof_pos_scale = 1.0
-    obs_command_scale = np.array([2.0, 2.0, 0.25])
+    obs_command_scale = np.array([1.0, 1.0, 1.0])
 
     # action scale
     action_scale = 0.25

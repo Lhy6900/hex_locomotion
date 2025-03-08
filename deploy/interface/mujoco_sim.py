@@ -68,7 +68,7 @@ class Hex:
 
     def reset(self):
         self.data.qpos[0:3] = np.array([0, 0, 0.10])  # 起始的x-y-z
-        self.data.qpos[3:7] = np.array([1, 0, 0, 0])
+        self.data.qpos[3:7] = np.array([0.7, 0, 0, -0.7])
         self.data.qpos[7:] = self.init_pos  # 蹲着的关节位置
         self.data.qvel[:] = np.zeros(24)
         for i in range(100):

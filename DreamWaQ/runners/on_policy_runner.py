@@ -463,7 +463,7 @@ class HexOnPolicyRunner(OnPolicyRunner):
                 start = stop
                 self.alg.compute_returns(obs_dict["obs"], obs_dict["privileged_obs"], obs_dict["state_estimation"])
 
-            mean_value_loss, mean_surrogate_loss, mean_entropy_loss, mean_est_loss, mean_kl_div = self.alg.update(
+            mean_value_loss, mean_surrogate_loss, mean_entropy_loss, mean_recons_loss, mean_est_loss, mean_kld_loss, mean_kl_div, moe_load_loss, sensor_simulator_loss_dict = self.alg.update(
                 it)
             stop = time.time()
             learn_time = stop - start
@@ -518,8 +518,14 @@ class HexOnPolicyRunner(OnPolicyRunner):
         mean_std = self.alg.actor_critic.action_std.mean()
         fps = int(self.num_steps_per_env * self.env.num_envs / (locs['collection_time'] + locs['learn_time']))
 
+        if "mtl_loss" in locs["sensor_simulator_loss_dict"].keys():
+            for k, v in locs["sensor_simulator_loss_dict"]["mtl_loss"].items():
+                self.writer.add_scalar(f'MTL_Loss/{k}', v, locs['it'])
         self.writer.add_scalar('Loss/value_function', locs['mean_value_loss'], locs['it'])
+        self.writer.add_scalar('Loss/Reconstruction', locs['mean_recons_loss'], locs['it'])
         self.writer.add_scalar('Loss/Estimation', locs['mean_est_loss'], locs['it'])
+        self.writer.add_scalar('Loss/MoE_load_loss', locs['moe_load_loss'], locs['it'])
+        self.writer.add_scalar('Loss/KL_div', locs['mean_kld_loss'], locs['it'])
         self.writer.add_scalar('Loss/surrogate', locs['mean_surrogate_loss'], locs['it'])
         self.writer.add_scalar('Loss/entropy', locs['mean_entropy_loss'], locs['it'])
         self.writer.add_scalar('Loss/learning_rate', self.alg.learning_rate, locs['it'])
@@ -549,26 +555,30 @@ class HexOnPolicyRunner(OnPolicyRunner):
                           f"""{'Computation:':>{pad}} {fps:.0f} steps/s (collection: {locs[
                               'collection_time']:.3f}s, learning {locs['learn_time']:.3f}s)\n"""
                           f"""{'Value function loss:':>{pad}} {locs['mean_value_loss']:.4f}\n"""
-                          # f"""{'Recons loss:':>{pad}} {locs['mean_recons_loss']:.4f}\n"""
+                          f"""{'Recons loss:':>{pad}} {locs['mean_recons_loss']:.4f}\n"""
                           f"""{'Est loss:':>{pad}} {locs['mean_est_loss']:.4f}\n"""
-                          # f"""{'KL loss:':>{pad}} {locs['mean_kld_loss']:.4f}\n"""
+                          f"""{'KL loss:':>{pad}} {locs['mean_kld_loss']:.4f}\n"""
                           f"""{'Surrogate loss:':>{pad}} {locs['mean_surrogate_loss']:.4f}\n"""
                           f"""{'Policy entropy:':>{pad}} {locs['mean_entropy_loss']:.4f}\n"""
                           f"""{'Mean action noise std:':>{pad}} {mean_std.item():.2f}\n"""
                           f"""{'Mean reward:':>{pad}} {statistics.mean(locs['rewbuffer']):.2f}\n"""
                           f"""{'Mean episode length:':>{pad}} {statistics.mean(locs['lenbuffer']):.2f}\n""")
+            #   f"""{'Mean reward/step:':>{pad}} {locs['mean_reward']:.2f}\n"""
+            #   f"""{'Mean episode length/episode:':>{pad}} {locs['mean_trajectory_length']:.2f}\n""")
         else:
             log_string = (f"""{'#' * width}\n"""
                           f"""{str.center(width, ' ')}\n\n"""
                           f"""{'Computation:':>{pad}} {fps:.0f} steps/s (collection: {locs[
                               'collection_time']:.3f}s, learning {locs['learn_time']:.3f}s)\n"""
                           f"""{'Value function loss:':>{pad}} {locs['mean_value_loss']:.4f}\n"""
-                          # f"""{'Recons loss:':>{pad}} {locs['mean_recons_loss']:.4f}\n"""
+                          f"""{'Recons loss:':>{pad}} {locs['mean_recons_loss']:.4f}\n"""
                           f"""{'Est loss:':>{pad}} {locs['mean_est_loss']:.4f}\n"""
-                          # f"""{'KL loss:':>{pad}} {locs['mean_kld_loss']:.4f}\n"""
+                          f"""{'KL loss:':>{pad}} {locs['mean_kld_loss']:.4f}\n"""
                           f"""{'Surrogate loss:':>{pad}} {locs['mean_surrogate_loss']:.4f}\n"""
                           f"""{'Policy entropy:':>{pad}} {locs['mean_entropy_loss']:.4f}\n"""
                           f"""{'Mean action noise std:':>{pad}} {mean_std.item():.2f}\n""")
+            #   f"""{'Mean reward/step:':>{pad}} {locs['mean_reward']:.2f}\n"""
+            #   f"""{'Mean episode length/episode:':>{pad}} {locs['mean_trajectory_length']:.2f}\n""")
 
         log_string += ep_string
         log_string += macro_score_string if macro_score_string is not None else ""
@@ -587,6 +597,6 @@ class HexOnPolicyRunner(OnPolicyRunner):
             self.rew_his.append(rew)
             # self.terrain_level_his.append(terrain_level)
             self.step.append(locs['it'])
-            # self.recon_loss.append(locs['mean_recons_loss'])
-            # self.kld_loss.append(locs['mean_kld_loss'])
+            self.recon_loss.append(locs['mean_recons_loss'])
+            self.kld_loss.append(locs['mean_kld_loss'])
             self.est_loss.append(locs['mean_est_loss'])

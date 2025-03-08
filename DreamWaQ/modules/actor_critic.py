@@ -193,30 +193,40 @@ def init_orhtogonal(m):
         m.bias.data.fill_(0.01)
 
 
+def extract_from_tensor(all_states_tensor, states_to_estimate, index_dict):
+    indices = [index_dict[_].split(":") for _ in states_to_estimate]
+
+    slices = []
+    for start, end in indices:
+        slices.append(slice(start, end))
+    states_to_estimate_tensor = all_states_tensor[:, :, [i for start, end in slices for i in range(start, end)]]
+
+    return states_to_estimate_tensor
+
+
 class ActorCriticWithSensorSimulator(ActorCritic):
-    def __init__(
-            self,
-            num_obs,
-            num_privileged_obs,
-            num_actions,
-            num_history,
-            activation,
-            actor_hidden_dims,
-            critic_hidden_dims,
-            state_estimation_type,
-            init_noise_std=1.0,
-    ):
-        super().__init__(num_obs, num_privileged_obs)  # 如果ActorCritic能写成虚拟类就好了
-        self.std = nn.Parameter(init_noise_std * torch.ones(num_actions))
-        Normal.set_default_validate_args = False
+    # Do not call the parent class’s constructor.
+    def __init__(self, num_obs, num_privileged_obs, num_actions, num_history, activation, actor_hidden_dims,
+                 critic_hidden_dims, state_estimation_type, num_latent=16, init_noise_std=1.0):
+        super().__init__(num_obs, num_privileged_obs, num_latent)
+
         self.state_estimation_flag = False
+        self.activation = get_activation(activation)
+        # variational inference
+        self.std = nn.Parameter(init_noise_std * torch.ones(num_actions))
+        self.distribution = None
+        # TODO 这几个参数通过config读入
+        sensor_simulator_hidden_dims = 256
+        use_moe = False
+        use_transformer = False
+        use_vae = False
+        self.use_vae = use_vae
 
         if 'none' in state_estimation_type:
             state_estimation_type.remove('none')  # remove 'none'
 
         self.supported_states = dict({
             "none": 0,
-            "base_ang_vel": 3,
             "base_force": 3,
             "base_height": 1,
             "base_lin_vel": 3,
@@ -229,6 +239,8 @@ class ActorCriticWithSensorSimulator(ActorCritic):
             "foot_linear_velocity": 6 * 3,
             "foot_position": 6 * 3
         })
+        # 首字母排序
+        self.supported_states = dict(sorted(self.supported_states.items(), key=lambda x: x[0]))
 
         if len(state_estimation_type) > 0:
             self.state_estimation_flag = True
@@ -240,25 +252,23 @@ class ActorCriticWithSensorSimulator(ActorCritic):
             # 首字母排序
             self.state_estimation_dim_dict = dict(sorted(state_estimation_dim_dict.items(), key=lambda x: x[0]))
 
-            self.activation = get_activation(activation)
-
             self.sensor_simulator = SensorSimulator(
                 num_obs=num_obs,
                 num_history=num_history,
                 state_estimation_dim_dict=self.state_estimation_dim_dict,
-                hidden_dims=256,  # TODO 改从config读入
-                use_moe=False,  # TODO 改从config读入
-                use_transformer=False,  # TODO 改从config读入
-                use_vae=False,  # 类 dreamwaq TODO 改从config读入
-                use_separate_dnn=False,  # 单独分开的dnn TODO 改从config读入
+                hidden_dims=sensor_simulator_hidden_dims,
+                num_latent=num_latent,
+                use_moe=use_moe,
+                use_transformer=use_transformer,
+                use_vae=use_vae,  # 类 dreamwaq
             )
-            total_estimation_dim = self.sensor_simulator.total_state_estimation_dim
+            total_estimation_dim = self.sensor_simulator.total_state_estimation_dims
         else:
             print(f"No Estimation")
             total_estimation_dim = 0
 
         self.actor = Actor(
-            input_size=num_obs + total_estimation_dim,
+            input_size=num_obs + total_estimation_dim + (num_latent if use_vae else 0),
             output_size=num_actions,
             activation=self.activation,
             hidden_dims=actor_hidden_dims,
@@ -298,8 +308,13 @@ class ActorCriticWithSensorSimulator(ActorCritic):
     def act_inference(self, obs_dict):
         obs = obs_dict["obs"]
         if self.state_estimation_flag:
-            state_estimation = self.sensor_simulator(obs_dict["obs_history"])
-            obs = torch.cat([obs, state_estimation], dim=1)  # sequence -> state_estimation_type
+            if self.use_vae:
+                latent_mu, est_mu = self.sensor_simulator.vae.inference(obs_dict["obs_history"])
+                latent = torch.cat([latent_mu, est_mu], dim=1)
+                obs = torch.cat([obs_dict["obs"], latent], dim=1)
+            else:
+                state_estimation = self.sensor_simulator(obs_dict["obs_history"])
+                obs = torch.cat([obs, state_estimation], dim=1)  # sequence -> state_estimation_type
 
         action_mean = self.actor(obs)
         self.update_distribution(action_mean)
@@ -307,4 +322,4 @@ class ActorCriticWithSensorSimulator(ActorCritic):
 
     @property
     def num_states(self):
-        return sum(self.supported_states.values())
+        return sum(self.state_estimation_dim_dict.values())

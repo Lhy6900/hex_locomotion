@@ -11,7 +11,7 @@ import warnings
 from numpy.f2py.auxfuncs import throw_error
 
 
-class Gamepad:
+class GamepadPygame:
     def __init__(self, cfg=None) -> None:
         self.cfg = cfg
         self._vel_x = 0.

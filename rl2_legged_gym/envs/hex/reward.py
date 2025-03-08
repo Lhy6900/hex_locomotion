@@ -30,11 +30,11 @@ class hex_reward:
 
         diff = diff * (robot_data.last_action[:, :sim_data.num_actions] != 0)  # ignore first step
         diff = diff * (robot_data.last_last_action[:, :sim_data.num_actions] != 0)  # ignore second step
-        
+
         return torch.sum(diff, dim=1)
 
     def reward_gait(sim_data: SimData, robot_data: RobotData, cfg: dict):
-        # encourage 1,3,5 2,4,6 leg movements are same
+        # encourage 1,4,5 2,3,6 leg movements are same
         leg_1_actions = robot_data.action[:, :3]
         leg_2_actions = robot_data.action[:, 3:6]
         leg_3_actions = robot_data.action[:, 6:9]
@@ -43,9 +43,9 @@ class hex_reward:
         leg_6_actions = robot_data.action[:, 15:]
 
         return \
-                torch.sum(torch.square(leg_1_actions - leg_3_actions), dim=1) + \
+                torch.sum(torch.square(leg_1_actions - leg_4_actions), dim=1) + \
                 torch.sum(torch.square(leg_1_actions - leg_5_actions), dim=1) + \
-                torch.sum(torch.square(leg_3_actions - leg_5_actions), dim=1) + \
-                torch.sum(torch.square(leg_2_actions - leg_4_actions), dim=1) + \
+                torch.sum(torch.square(leg_4_actions - leg_5_actions), dim=1) + \
+                torch.sum(torch.square(leg_2_actions - leg_3_actions), dim=1) + \
                 torch.sum(torch.square(leg_2_actions - leg_6_actions), dim=1) + \
-                torch.sum(torch.square(leg_4_actions - leg_6_actions), dim=1)
+                torch.sum(torch.square(leg_3_actions - leg_6_actions), dim=1)

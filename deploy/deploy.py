@@ -24,13 +24,21 @@ class HexController(BaseController):
             activation="elu",
             actor_hidden_dims=[512, 256, 128],  # TODO 改从config读入
             critic_hidden_dims=[512, 256, 128],  # TODO 改从config读入
-            state_estimation_type=["none"]
+            state_estimation_type=["base_lin_vel"]
         )
+
         loaded_dict = torch.load(self.cfg.model_path, map_location='mps', weights_only=True)
         self.policy.load_state_dict(loaded_dict['model_state_dict'])
 
-    def processing_observation(self, base_ang_vel, base_lin_vel, projected_gravity, gamepad_command, dof_pos, dof_vel,
-                               last_action):
+    def processing_observation(
+            self,
+            base_ang_vel,
+            projected_gravity,
+            gamepad_command,
+            dof_pos,
+            dof_vel,
+            last_action
+    ):
         if self.cfg.fixed_command:
             command = self.cfg.command
         else:
@@ -43,7 +51,6 @@ class HexController(BaseController):
             (
                 last_action * self.cfg.obs_action_scale,
                 base_ang_vel * self.cfg.obs_ang_vel_scale,
-                base_lin_vel * self.cfg.obs_lin_vel_scale,
                 command * self.cfg.obs_command_scale,
                 obs_dof_pos * self.cfg.obs_dof_pos_scale,
                 dof_vel * self.cfg.obs_dof_vel_scale,

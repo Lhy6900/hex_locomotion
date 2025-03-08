@@ -13,7 +13,7 @@ class VAE(nn.Module):
             num_history,
             num_latent,
             num_est,
-            activation="elu",
+            activation,
             encoder_hidden_dims=[512, 256],
             decoder_hidden_dims=[512, 256, 128],
     ):
@@ -168,72 +168,163 @@ class SensorSimulator(nn.Module):
             num_history,
             state_estimation_dim_dict,
             hidden_dims,
+            num_latent,
             use_moe=False,
             use_transformer=False,
             use_vae=False,
-            use_separate_dnn=False
+            use_variational_inference=False,
     ):
         super().__init__()
         # check configs
         if any([
-            use_moe + use_vae + use_separate_dnn >= 1,
-            use_transformer + use_vae >= 1,
-            use_transformer + use_separate_dnn >= 1
+            use_moe + use_vae > 1,
+            use_transformer + use_vae > 1,
         ]):
             raise ValueError(
-                "check use_moe, use_vae, use_separate_dnn, use_transformer, transformer is only supported for moe, moe, vae, separate_dnn can not be applied together")
+                "check use_moe, use_vae, use_transformer, transformer is only supported for moe.")
 
         self.num_obs = num_obs
         self.num_history = num_history
         self.state_estimation_dim_dict = state_estimation_dim_dict
         self.hidden_dims = hidden_dims
+        # choose which architecture to use
+        self.use_moe = use_moe
+        self.use_vae = use_vae
+        self.use_transformer = use_transformer
+        self.use_variational_inference = use_variational_inference
 
-        # TODO 这里加上moe/transformer/vae/separate_dnn的逻辑
-        # shape converter
-        self.base_shaper = nn.Linear(self.num_obs, self.hidden_dims)
+        # moe loss buffer
+        self.moe_loss = 0
 
-        # mlp extraction
-        self.mlp_encoder = nn.Sequential(
-            nn.Linear(self.num_history * self.hidden_dims, self.hidden_dims),
-            nn.ELU(),
-            nn.Linear(self.hidden_dims, self.num_history * self.hidden_dims),
-            nn.ELU()
-        )
+        if use_vae:
+            # VAE -> Dreamwaq
+            self.vae = VAE(
+                num_obs=num_obs,
+                num_history=num_history,
+                num_latent=num_latent,
+                num_est=self.total_state_estimation_dims,
+                activation=nn.ELU(),
+            )
+        else:
+            # 0. shape_converter
+            self.base_shaper = nn.Linear(self.num_obs, self.hidden_dims)
 
-        # base feature extraction
-        self.transformer_encoder = TransformerEncoderFeatureExtractor(
-            d_model=self.hidden_dims,  # dim of obs
-            num_head=4,
-            num_layers=3,
-            dim_feedforward=self.hidden_dims,
-            max_seq_len=128,
-            dropout=0.01
-        )
+            if self.use_transformer:
+                # 1. use transformer_encoder as base encoder
+                self.encoder = TransformerEncoderFeatureExtractor(
+                    d_model=self.hidden_dims,  # dim of obs
+                    num_head=4,
+                    num_layers=1,
+                    dim_feedforward=self.hidden_dims,
+                    max_seq_len=self.num_history,
+                    dropout=0.1
+                )
+            else:
+                # 1. use mlp as base encoder
+                self.encoder = nn.Sequential(
+                    nn.Linear(self.num_history * self.hidden_dims, self.hidden_dims),
+                    nn.ELU(),
+                    nn.Linear(self.hidden_dims, self.num_history * self.hidden_dims),
+                    nn.ELU()
+                )
+            # 2. middle level feature extraction
+            if use_moe:
+                self.moe = MixtureOfExperts(
+                    self.hidden_dims * self.num_history,
+                    num_experts=4,
+                    expert_hidden_size=64,
+                    expert_output_size=self.hidden_dims * self.num_history,
+                    noisy_gating=True,
+                    k=2
+                )
 
-        self.sensor_heads = nn.ModuleList(
-            [nn.Linear(self.hidden_dims * self.num_history, self.state_estimation_dim_dict[s]) for s in
-             self.state_estimation_dim_dict.keys()]
-        )
+            # 3. separate_dnn -> only different regression heads
+            if use_variational_inference:
+                self.sensor_mean_heads = nn.ModuleList(
+                    [nn.Linear(self.hidden_dims * self.num_history, self.state_estimation_dim_dict[s]) for s in
+                     self.state_estimation_dim_dict.keys()]
+                )
+                self.sensor_log_var_heads = nn.ModuleList(
+                    [nn.Linear(self.hidden_dims * self.num_history, self.state_estimation_dim_dict[s]) for s in
+                     self.state_estimation_dim_dict.keys()]
+                )
+            else:
+                self.sensor_heads = nn.ModuleList(
+                    [nn.Linear(self.hidden_dims * self.num_history, self.state_estimation_dim_dict[s]) for s in
+                     self.state_estimation_dim_dict.keys()])
 
         self.criterion = nn.MSELoss(reduction="none")
 
     def forward(self, obs_history):
-        obs_history = self.base_shaper(obs_history)
-        obs_history = obs_history.reshape(obs_history.shape[0], -1)
-        hidden_infs = self.mlp_encoder(obs_history)
-        # hidden_infs = self.transformer_encoder(obs_history)
-        outputs = [head(hidden_infs) for head in self.sensor_heads]
-        outputs = torch.cat(outputs, dim=1)  # 注意顺序->state_estimation_type
+        if self.use_vae:
+            [z, est], [latent_mu, latent_var, est_mu, est_var] = self.vae.sample(obs_history)
+            outputs = torch.cat([z, est], dim=1)
+        else:
+            # 0. feature shaper
+            obs_history = self.base_shaper(obs_history)
+            # 1. base-level feature extractor
+            if self.use_transformer:
+                hidden_infs = self.encoder(obs_history)
+            else:
+                obs_history = obs_history.reshape(obs_history.shape[0], -1)
+                hidden_infs = self.encoder(obs_history)
+            # 2. middle-level feature extractor
+            if self.use_moe:
+                hidden_infs, self.moe_loss = self.moe(hidden_infs)
+
+            # 3. high-level feature decoder
+            if self.use_variational_inference:
+                # variational inference
+                mean_predictions = [head(hidden_infs) for head in self.sensor_mean_heads]  # 3.1 predict mean
+                log_var_predictions = [head(hidden_infs) for head in self.sensor_log_var_heads]  # 3.2 predict logvar
+                mean_predictions = torch.cat(mean_predictions, dim=1)  # 注意顺序->state_estimation_type
+                log_var_predictions = torch.cat(log_var_predictions, dim=1)
+                # reparameterization
+                outputs = self.reparameterize(mean=mean_predictions, logvar=log_var_predictions)
+            else:
+                outputs = [head(hidden_infs) for head in self.sensor_heads]
+                outputs = torch.cat(outputs, dim=1)
+
         return outputs
 
-    def loss_fn(self, obs_history, ground_truth):
-        estimations = self.forward(obs_history)
-        est_loss = self.criterion(estimations, ground_truth)
-        return {"est_loss": est_loss}
+    def loss_fn(self, obs_history, next_obs, ground_truth, kl_weight):
+        if self.use_vae:
+            loss_dict = self.vae.loss_fn(obs_history, next_obs, ground_truth, kl_weight)
+        else:
+            estimations = self.forward(obs_history)
+            est_loss = self.criterion(estimations, ground_truth)
+
+            # calculate loss of each tasks
+            sum_dim = 0
+            mtl_loss_dict = {}
+            for k, v in self.state_estimation_dim_dict.items():
+                mtl_loss_dict[k] = est_loss[:, sum_dim:sum_dim + v].mean().item()
+                sum_dim += v
+
+            loss_dict = {
+                "loss": est_loss,
+                "moe_load_loss": self.moe_loss,
+                "recons_loss": torch.zeros_like(est_loss),
+                "est_loss": est_loss,
+                "kld_loss": torch.zeros_like(est_loss),
+                "mtl_loss": mtl_loss_dict
+            }
+
+        return loss_dict
 
     @property
-    def total_state_estimation_dim(self):
+    def total_state_estimation_dims(self):
         return sum(self.state_estimation_dim_dict.values())
+
+    def reparameterize(self, mean: torch.Tensor, logvar: torch.Tensor) -> torch.Tensor:
+        """
+        :param mean: (Tensor) Mean of the latent Gaussian
+        :param logvar: (Tensor) Standard deviation of the latent Gaussian
+        :return: eps * std + mu
+        """
+        std = torch.exp(logvar * 0.5)
+        eps = torch.randn_like(std)
+        return eps * std + mean
 
 
 class TransformerEncoderFeatureExtractor(nn.Module):
@@ -284,3 +375,117 @@ class TransformerEncoderFeatureExtractor(nn.Module):
         # 3. Add batch dimension
         pe = pe.unsqueeze(0)  # shape: (1, max_seq_len, d_model)
         return pe
+
+
+class Expert(nn.Module):
+    def __init__(self, input_size, hidden_size, output_size):
+        super(Expert, self).__init__()
+        self.fc1 = nn.Linear(input_size, hidden_size)
+        self.fc2 = nn.Linear(hidden_size, output_size)
+        self.relu = nn.ReLU()
+
+    def forward(self, x):
+        out = self.fc1(x)
+        out = self.relu(out)
+        out = self.fc2(out)
+        return out
+
+
+class MixtureOfExperts(nn.Module):
+    def __init__(self, hidden_dims, num_experts=4, expert_hidden_size=256, expert_output_size=256, noisy_gating=True,
+                 k=2):
+        super().__init__()
+        self.noisy_gating = noisy_gating
+        self.experts = nn.ModuleList(
+            [Expert(input_size=hidden_dims, hidden_size=expert_hidden_size, output_size=expert_output_size) for
+             _ in range(num_experts)]
+        )
+
+        # See paper: https://arxiv.org/abs/1701.06538 APPENDICES A, Page 13
+        self.w_gate = nn.Parameter(torch.zeros(hidden_dims, num_experts), requires_grad=True)
+        self.w_noise = nn.Parameter(torch.zeros(hidden_dims, num_experts), requires_grad=True)
+
+        self.k = k
+        self.num_experts = num_experts
+        # used to initialize Norm(), See "_prob_in_top_k"
+        self.register_buffer("mean", torch.tensor([0.0]))
+        self.register_buffer("std", torch.tensor([1.0]))
+        assert (k <= num_experts)
+
+        # activation functions
+        self.softplus = nn.Softplus()
+        self.softmax = nn.Softmax(1)
+
+    def scv(self, x, eps=1e-10):
+        # The squared coefficient of variation of a sample.
+        if x.shape[0] == 1:
+            return torch.tensor([0], device=x.device, dtype=x.dtype)
+        return x.float().var() / (x.float().mean() ** 2 + eps)
+
+    def _prob_in_top_k(self, clean_values, noisy_values, noise_stddev, noisy_top_values):
+        """
+        :param clean_values: x @ self.w_gate
+        :param noisy_values: clean_logits + (noise_stddev * torch.randn_like(clean_logits))
+        :param noise_stddev: self.softplus(x @ self.w_noise) + 1e-6
+        :param noisy_top_values: noisy_logits.topk(k+1)
+        """
+        batch = clean_values.size(0)
+        m = noisy_top_values.size(1)  # m = k+1
+        top_values_flat = noisy_top_values.flatten()  # 展平的有噪Top+1 logits
+
+        threshold_positions_if_in = torch.arange(batch, device=clean_values.device) * m + self.k  # 展平后第k+1(m)的索引
+        threshold_if_in = torch.unsqueeze(torch.gather(top_values_flat, 0, threshold_positions_if_in), 1)  # 展平后第k+1的值
+        is_in = torch.gt(noisy_values, threshold_if_in)  # 是否大于展平后第k+1的值，得到大于k+1的索引
+        threshold_positions_if_out = threshold_positions_if_in - 1  # 展平后第k的索引
+        threshold_if_out = torch.unsqueeze(torch.gather(top_values_flat, 0, threshold_positions_if_out), 1)  # 展平后第k的值
+        normal = Normal(self.mean, self.std)
+        prob_if_in = normal.cdf((clean_values - threshold_if_in) / noise_stddev)  # 求分布的概率密度函数
+        prob_if_out = normal.cdf((clean_values - threshold_if_out) / noise_stddev)  # 求分布的概率密度函数
+        prob = torch.where(is_in, prob_if_in, prob_if_out)
+        return prob
+
+    def noisy_top_k_gating(self, x, train):
+        # x dims: [B, H], w_gate, w_noise dims: [H, E], clean_logits: [B, E]
+        clean_logits = x @ self.w_gate
+
+        if self.noisy_gating and train:
+            raw_noise_stddev = x @ self.w_noise
+            noise_stddev = self.softplus(raw_noise_stddev) + 1e-6
+            noisy_logits = clean_logits + (noise_stddev * torch.randn_like(clean_logits))  # torch.randn_like 正态分布随机值
+            logits = noisy_logits
+        else:
+            logits = clean_logits
+
+        # noisy gate & calculate load loss need Top(k+1)
+        # See paper: https://arxiv.org/abs/1701.06538 APPENDICES A, Page 13
+        top_logits, top_indices = logits.topk(min(self.k + 1, self.num_experts), dim=1)
+        top_k_logits = top_logits[:, :self.k]
+        top_k_indices = top_indices[:, :self.k]
+        top_k_gates = top_k_logits / (top_k_logits.sum(1, keepdim=True) + 1e-6)  # 类LayerNorm 正则
+
+        zeros = torch.ones_like(logits, requires_grad=True) * torch.inf * (-1)
+        gates = zeros.scatter(1, top_k_indices, top_k_gates)
+        gates = self.softmax(gates)
+
+        # cal load on each expert one batch
+        if self.noisy_gating and self.k < self.num_experts and train:
+            load = (self._prob_in_top_k(clean_logits, noisy_logits, noise_stddev, top_logits)).sum(0)
+        else:
+            # cal number of samples on each expert
+            load = (gates > 0).sum(0)
+        return gates, load
+
+    def forward(self, hidden_infs, loss_cv_coef=1e-2):
+        gates, load = self.noisy_top_k_gating(hidden_infs, self.training)
+        # calculate importance loss
+        importance = gates.sum(0)
+        loss = loss_cv_coef * (self.scv(importance) + self.scv(load))
+        # experts_out dims: [B, E, H], gates dims: [B, E]
+        experts_out = torch.stack([expert(hidden_infs) for expert in self.experts]).permute(1, 0, 2)
+        # gates dims: [B, E] -> [B, E, 1], then broadcast during calculation
+        gates = gates.unsqueeze(dim=2)
+        # hadamard product
+        experts_out_through_gates = experts_out * gates
+        moe_out = experts_out_through_gates.sum(dim=1)
+
+        return moe_out, loss

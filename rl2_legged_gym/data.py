@@ -219,6 +219,6 @@ class RobotData:
         self.motor_offset = torch.zeros(sim_data.num_envs, 1, device=sim_data.device,
                                         dtype=torch.float)  # only on pd control
         self.motor_strength = torch.ones(sim_data.num_envs, 1, device=sim_data.device, dtype=torch.float)
-
+        self.motor_coulomb_friction = torch.zeros(sim_data.num_envs, sim_data.num_actions, device=sim_data.device)
         # obs
         self.obs = dict()

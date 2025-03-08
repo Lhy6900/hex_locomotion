@@ -81,9 +81,11 @@ class RunnerCfg(BasicRunnerCfg):
 class HexRunnerCfg(BasicRunnerCfg):
     class algorithm(BasicRunnerCfg.algorithm):
         learning_rate = 1.e-3
-        state_estimator_learning_rate = 1.e-4
-        vae_learning_rate = 5.e-4 # for dreamwaq series
+        state_estimator_learning_rate = 5.e-4
+        vae_learning_rate = 5.e-4  # for dreamwaq series
         kl_weight = 1.
+        entropy_coef = 0.015
+        schedule = 'fixed'  # could be adaptive, fixed
 
     class policy:
         init_noise_std = 0.5
@@ -100,12 +102,13 @@ class HexRunnerCfg(BasicRunnerCfg):
 
     class runner:
         run_name = 'HexMini'
-        experiment_name = 'Pure PPO'
+        experiment_name = 'pure_ppo_noise_default_scale1_base_height_base_lin_vel_with_coulomb_friction'
+        # experiment_name = 'drwamwaq_noise0.1_scale_not_1_base_height_base_lin_vel'
 
         num_steps_per_env = 40  # per iteration
-        max_iterations = 20000  # number of policy updates
+        max_iterations = 30000  # number of policy updates
         # logging
-        save_interval = 500  # check for potential saves every this many iterations
+        save_interval = 100  # check for potential saves every this many iterations
         record_interval = -1
         # load and resume
         resume = False

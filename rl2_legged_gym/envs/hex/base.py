@@ -72,48 +72,66 @@ class HexSimData(SimData):
 
 class Reward:
     tracking_lin_vel = RewardTerm(basic_reward.tracking_lin_vel, 1.0, {"sigma": 0.25})
-    tracking_ang_vel = RewardTerm(basic_reward.tracking_ang_vel, 0.5, {"sigma": 0.25})
+    tracking_ang_vel = RewardTerm(basic_reward.tracking_ang_vel, 1.0, {"sigma": 0.25})
     lin_vel_z = RewardTerm(basic_reward.lin_vel_z, -2.0)
-    ang_vel_xy = RewardTerm(basic_reward.ang_vel_xy, -0.2)
+    ang_vel_xy = RewardTerm(basic_reward.ang_vel_xy, -0.5)
     orientation = RewardTerm(basic_reward.orientation, -0.5)
     dof_acc = RewardTerm(basic_reward.dof_acc, -2.5e-7)  # 加速度
     pos_limit = RewardTerm(basic_reward.dof_pos_limits, -5.0)
-    body_height = RewardTerm(basic_reward.base_height, -2.0)
+    body_height = RewardTerm(basic_reward.base_height, weight=-2.0, cfg={"height_target": 0.40})
     collision = RewardTerm(basic_reward.collision, -3e-2)
     termination = RewardTerm(basic_reward.termination, -1e-7)
-    gait = RewardTerm(hex_reward.reward_gait, weight=-5e-2)
-    action_smoothness_1 = RewardTerm(hex_reward.reward_action_smoothness_1, -0.01)  # 一阶平滑
-    action_smoothness_2 = RewardTerm(hex_reward.reward_action_smoothness_2, -0.01)  # 二阶平滑
+    # gait = RewardTerm(hex_reward.reward_gait, weight=-5e-5)
+    action_smoothness_1 = RewardTerm(hex_reward.reward_action_smoothness_1, -1e-6)  # 一阶平滑
+    action_smoothness_2 = RewardTerm(hex_reward.reward_action_smoothness_2, -1e-6)  # 二阶平滑
+    # joint_power = RewardTerm(basic_reward.joint_power, -1e-6)
+    # stand_still = RewardTerm(basic_reward.stand_still, -1e-6)
+
     # TODO
     # feet_air_time = RewardTerm(basic_reward.feet_air_time, weight=0.05)
     # feet_slip = RewardTerm(basic_reward.feet_slip, weight=-0.05)
 
+    #
+    # tracking_lin_vel = RewardTerm(basic_reward.tracking_lin_vel, 1.0, {"sigma": 0.25})
+    # tracking_ang_vel = RewardTerm(basic_reward.tracking_ang_vel, 0.5, {"sigma": 0.25})
+    # lin_vel_z = RewardTerm(basic_reward.lin_vel_z, -2.0)
+    # ang_vel_xy = RewardTerm(basic_reward.ang_vel_xy, -0.05)
+    # orientation = RewardTerm(basic_reward.orientation, -0.5)
+    # dof_acc = RewardTerm(basic_reward.dof_acc, -2.5e-7)
+    # action_rate = RewardTerm(basic_reward.action_rate, -0.01)
+    # pos_limit = RewardTerm(basic_reward.dof_pos_limits, -5.0)
+    # body_height = RewardTerm(basic_reward.base_height, -2.0)
+    # collision = RewardTerm(basic_reward.collision, -3e-2)
+    # termination = RewardTerm(basic_reward.termination, 0)
+    # # feet_air_time = RewardTerm(basic_reward.feet_air_time, weight=0.05)
+    # # feet_slip = RewardTerm(basic_reward.feet_slip, weight=-0.05)
+    # gait = RewardTerm(hex_reward.reward_gait, weight=-1e-3)
+    # # action_smoothness_2 = RewardTerm(reward_action_smoothness_2, -0.01)
+
 
 # Actor Ovservations
-lin_vel = ObservationTerm(basic_obs.base_lin_vel, noise=noise.uniform_noise(min=0.5, max=0.5), scale=1.0)  # IMU 3
-ang_vel = ObservationTerm(basic_obs.base_ang_vel, noise=noise.uniform_noise(min=0.5, max=0.5), scale=1.0)  # 3
-proj_gravity = ObservationTerm(basic_obs.projected_gravity, noise=noise.uniform_noise(min=0.5, max=0.5), scale=1.0)  # 3
-dof_pos = ObservationTerm(basic_obs.dof_pos, noise=noise.uniform_noise(min=0.5, max=0.5), scale=1.0)  # dof feedback 18
-dof_vel = ObservationTerm(basic_obs.dof_vel, noise=noise.uniform_noise(min=0.5, max=0.5), scale=1.0)  # 18
+ang_vel = ObservationTerm(basic_obs.base_ang_vel, noise=noise.uniform_noise(), scale=1.0)  # IMU 3
+proj_gravity = ObservationTerm(basic_obs.projected_gravity, noise=noise.uniform_noise(), scale=1.0)  # 3
+dof_pos = ObservationTerm(basic_obs.dof_pos, noise=noise.uniform_noise(), scale=1.0)  # dof feedback 18
+dof_vel = ObservationTerm(basic_obs.dof_vel, noise=noise.uniform_noise(), scale=1.0)  # 18
 actions = ObservationTerm(basic_obs.action, scale=1.0)  # actor output 18
 cmd = ObservationTerm(basic_obs.command, scale=torch.tensor([1.0, 1.0, 1.0]))  # command 3
-obs_his = ObservationTerm(basic_obs.obs_history, scale=1.0, cfg={"num_his": 6, "num_obs": 66})  # history 3*3+18*3+3=66
+obs_his = ObservationTerm(basic_obs.obs_history, scale=1.0, cfg={"num_his": 6, "num_obs": 63})  # history 3*3+18*3+3=66
 
 # State Estimation -> Ground Truth
 # base
-base_ang_vel = ObservationTerm(basic_obs.base_ang_vel, scale=1.0)
 base_force = ObservationTerm(hex_obs.base_force, scale=1.0)
 base_height = ObservationTerm(basic_obs.base_height, scale=1.0)
 base_lin_vel = ObservationTerm(basic_obs.base_lin_vel, scale=1.0)
 # calf
-calf_ang_vel = ObservationTerm(hex_obs.calf_angular_velocity, scale=1.0)
+calf_angular_velocity = ObservationTerm(hex_obs.calf_angular_velocity, scale=1.0)
 calf_force = ObservationTerm(hex_obs.calf_force, scale=1.0)
-calf_lin_vel = ObservationTerm(hex_obs.calf_linear_velocity, scale=1.0)
+calf_linear_velocity = ObservationTerm(hex_obs.calf_linear_velocity, scale=1.0)
 calf_position = ObservationTerm(hex_obs.calf_position, scale=1.0)
 # foot
-foot_ang_vel = ObservationTerm(hex_obs.foot_angular_velocity, scale=1.0)
+foot_angular_velocity = ObservationTerm(hex_obs.foot_angular_velocity, scale=1.0)
 foot_force = ObservationTerm(hex_obs.foot_force, scale=1.0)
-foot_lin_vel = ObservationTerm(hex_obs.foot_linear_velocity, scale=1.0)
+foot_linear_velocity = ObservationTerm(hex_obs.foot_linear_velocity, scale=1.0)
 foot_position = ObservationTerm(hex_obs.foot_position, scale=1.0)
 
 # Critic Observations
@@ -123,29 +141,19 @@ privileged_lin_vel = ObservationTerm(basic_obs.base_lin_vel)
 
 class Observation:
     # TODO 必须注意，一个obs group里面的顺序是按照首字母排序的
-    obs = ObservationGroup(lin_vel, ang_vel, proj_gravity, dof_pos, dof_vel, actions, cmd)
+    obs = ObservationGroup(ang_vel, proj_gravity, dof_pos, dof_vel, actions, cmd)
     obs_history = ObservationGroup(obs_his)
-    state_estimation = ObservationGroup(
-        # 现在支持的状态估计量
-        base_ang_vel,
-        base_force,
-        base_height,
-        base_lin_vel,
-        calf_ang_vel,
-        calf_force,
-        calf_lin_vel,
-        calf_position,
-        foot_ang_vel,
-        foot_force,
-        foot_lin_vel,
-        foot_position
-    )
+
+    from run import state_estimation_type
+    state_values = [globals()[state] for state in state_estimation_type]
+    state_estimation = ObservationGroup(*state_values)
     privileged_obs = ObservationGroup(privileged_com_displacement, privileged_lin_vel)
 
     print(
         f"obs sequence:\n\tactor observation{sorted([key for key in obs.__dict__.keys() if key != 'concatenate_terms'])}\n\t"
-        f"state_estimation_obs (already supported):{sorted([key for key in state_estimation.__dict__.keys() if key != 'concatenate_terms'])}\n\t"
-        f"privileged_obs:{sorted([key for key in privileged_obs.__dict__.keys() if key != 'concatenate_terms'])}")
+        f"state_estimation_obs:{sorted([key for key in state_estimation.__dict__.keys() if key != 'concatenate_terms'])}\n\t"
+        f"privileged_obs:{sorted([key for key in privileged_obs.__dict__.keys() if key != 'concatenate_terms'])}"
+    )
 
 
 class Event:
@@ -166,6 +174,7 @@ class Event:
     random_pd = EventTerm(basic_event.random_PD_gain, mode="reset")
     random_motor = EventTerm(basic_event.random_motor_strength, mode="reset")
     random_pos = EventTerm(basic_event.random_motor_offset, mode="reset", cfg={"offset": [-0.1, 0.1]})
+    random_coulomb_friction = EventTerm(basic_event.random_coulomb_friction, mode="reset", cfg={"range": [0.0001, 2.0]})
 
 
 class Termination:
@@ -173,10 +182,11 @@ class Termination:
     random = TerminationTerm(basic_termination.random_time_out, time_out=True, cfg={"probability": 0.01})
     contact = TerminationTerm(basic_termination.contact, time_out=False, cfg={"contact_offset": 1.})
     termination_height = TerminationTerm(basic_termination.base_height, time_out=False, cfg={"terminal_height": 0.15})
-    angle = TerminationTerm(basic_termination.base_rot, time_out=False)
+    angle = TerminationTerm(basic_termination.base_rot, time_out=False, cfg={"angle": 60.})
 
 
 class Action:
+    randomize_coulomb_friction = True
     num_actions = 18
     action_scale = 0.5
     hip_action_scale = 0.25

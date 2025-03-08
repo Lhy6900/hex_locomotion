@@ -59,6 +59,7 @@ class Termination:
     termination_height = TerminationTerm(basic_termination.base_height, time_out=False)
 
 class Action:
+    randomize_coulomb_friction = False
     action_scale = ActionScaleTerm(0.25,10.0)
     action_compute = ActionComputeTerm(control_type="P", kp = 20.0, kd = 0.5)
 

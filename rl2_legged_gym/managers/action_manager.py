@@ -108,6 +108,10 @@ class ActionManager:
         elif self.control_type == "other":
             torque = self.compute_func(self.sim_data, self.robot_data, target, self.kp, self.kd)
 
+        if self.cfg.randomize_coulomb_friction:  # 如果启用了库仑摩擦随机化
+            friction_torque = -torch.sign(self.robot_data.dof_vel) * self.robot_data.motor_coulomb_friction
+            torque += friction_torque
+
         return torque
 
     def reset(self, env_ids) -> Dict[str, torch.Tensor]:

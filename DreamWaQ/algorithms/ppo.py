@@ -309,18 +309,35 @@ class HexPPO(PPO):
         self.cfg = cfg
         self.device = device
 
-        # for A2C
-        self.optimizer = optim.Adam(
-            self.actor_critic.parameters(), lr=self.cfg.algorithm.learning_rate
-        )
         # for sensor_simulator
         if self.actor_critic.state_estimation_flag:
-            self.sensor_simulator_optimizer = optim.Adam(
-                self.actor_critic.sensor_simulator.parameters(),
-                lr=self.cfg.algorithm.state_estimator_learning_rate,
+            # 0. get all params
+            all_params = list(self.actor_critic.parameters())
+            # 1. get state estimator params
+            sensor_simulator_params = list(self.actor_critic.sensor_simulator.parameters())
+            # 2. filter
+            sensor_simulator_param_ids = {id(p) for p in sensor_simulator_params}
+            actor_critic_params = [p for p in all_params if id(p) not in sensor_simulator_param_ids]
+            # 3. initialize optimizer
+            # 3.1 A2C
+            self.optimizer = optim.Adam(
+                actor_critic_params,
+                lr=self.cfg.algorithm.learning_rate,
+            )
+            # 3.2 state estimator
+            if self.actor_critic.state_estimation_flag:
+                self.sensor_simulator_optimizer = optim.Adam(
+                    sensor_simulator_params,
+                    lr=self.cfg.algorithm.state_estimator_learning_rate,
+                )
+        else:
+            # A2C
+            self.optimizer = optim.Adam(
+                self.actor_critic.parameters(), lr=self.cfg.algorithm.learning_rate, weight_decay=0.01
             )
 
         self.transition = HexRolloutStorage.Transition()
+        self.kl_weight = self.cfg.algorithm.kl_weight
 
     def init_storage(
             self,
@@ -384,8 +401,12 @@ class HexPPO(PPO):
         mean_value_loss = 0
         mean_entropy_loss = 0
         mean_surrogate_loss = 0
-        mean_est_loss = 0
+        mean_recons_loss = 0  # VAE
+        mean_est_loss = 0  # VAE
+        mean_kld_loss = 0  # VAE
         mean_kl_div = 0
+        moe_load_loss = 0  # MOE
+        sensor_simulator_loss_dict = {}
 
         generator = self.storage.mini_batch_generator(
             self.cfg.algorithm.num_mini_batches,
@@ -470,9 +491,9 @@ class HexPPO(PPO):
                 value_loss = (returns_batch - value_batch).pow(2).mean()
 
             loss = (
-                    surrogate_loss
-                    + self.cfg.algorithm.value_loss_coef * value_loss
-                    - self.entropy_coef * entropy_batch.mean()
+                    surrogate_loss * 10 # 0.002
+                    + self.cfg.algorithm.value_loss_coef * value_loss # value_loss_coef = 1 0.012
+                    - self.entropy_coef * entropy_batch.mean() # entropy_coef 0.0015 25 0.0375
             )
 
             # Gradient step
@@ -493,13 +514,21 @@ class HexPPO(PPO):
                 for _ in range(self.cfg.algorithm.num_adaptation_module_substeps):
                     self.sensor_simulator_optimizer.zero_grad()
                     sensor_simulator_loss_dict = self.actor_critic.sensor_simulator.loss_fn(
-                        obs_history_batch,
-                        estimation_values_batch,
+                        obs_history=obs_history_batch,
+                        next_obs=next_obs_batch,
+                        ground_truth=estimation_values_batch,
+                        kl_weight=self.kl_weight
                     )
                     valid = (dones_batch == 0).squeeze()
                     sensor_simulator_loss = torch.mean(
-                        sensor_simulator_loss_dict["est_loss"][valid]
+                        sensor_simulator_loss_dict["loss"][valid]
                     )
+                    if "moe_load_loss" in sensor_simulator_loss_dict.keys():
+                        moe_load_loss = sensor_simulator_loss_dict["moe_load_loss"]
+                    else:
+                        moe_load_loss = torch.tensor(0.0, device=sensor_simulator_loss.device)
+
+                    sensor_simulator_loss += moe_load_loss
 
                     sensor_simulator_loss.backward()
 
@@ -509,11 +538,19 @@ class HexPPO(PPO):
                     )
                     self.sensor_simulator_optimizer.step()
                     with torch.no_grad():
+                        recons_loss = torch.mean(
+                            sensor_simulator_loss_dict["recons_loss"][valid]
+                        )
                         est_loss = torch.mean(
                             sensor_simulator_loss_dict["est_loss"][valid]
                         )
+                        kld_loss = torch.mean(
+                            sensor_simulator_loss_dict["kld_loss"][valid]
+                        )
 
+                    mean_recons_loss += recons_loss.item()
                     mean_est_loss += est_loss.item()
+                    mean_kld_loss += kld_loss.item()
 
         num_updates = (
                 self.cfg.algorithm.num_learning_epochs
@@ -534,6 +571,10 @@ class HexPPO(PPO):
             mean_value_loss,
             mean_surrogate_loss,
             mean_entropy_loss,
+            mean_recons_loss,
             mean_est_loss,
-            mean_kl_div
+            mean_kld_loss,
+            mean_kl_div,
+            moe_load_loss,
+            sensor_simulator_loss_dict
         )
