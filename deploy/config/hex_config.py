@@ -5,7 +5,7 @@ class Config:
     is_real = False  # real robot or not
     fixed_command = False  # True 则不使用手柄，使用下面的固定命令 False 使用手柄
     command = [0.1, 0, 0]
-    model_path = "./models/model_1000.pt"
+    model_path = "./models/no_lag/model_1200.pt"
 
     # control params
     dt = 0.005

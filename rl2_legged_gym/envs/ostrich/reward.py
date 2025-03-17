@@ -1,6 +1,6 @@
 import torch
 import numpy as np
-from rl2_legged_gym.data import SimData, RobotData
+from RL2_legged_gym.data import SimData, RobotData
 
 def head_rotate(sim_data:SimData, robot_data:RobotData, cfg:dict):
     return torch.sum(torch.square(robot_data.dof_pos[:, 10:13]-robot_data.default_dof_pos[:, 10:13]), dim=1)

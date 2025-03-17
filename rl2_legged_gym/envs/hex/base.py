@@ -20,7 +20,6 @@ class HexSimData(SimData):
         mesh_type = 'trimesh'
 
     class asset(SimData.asset):
-        # file = f"{LEGGED_GYM_ROOT_DIR}/resources/robots/mini_hex_v2_20250117/urdf/mini_hex_v2.urdf"
         file = f"{LEGGED_GYM_ROOT_DIR}/resources/robots/mini_hex_v2_20250117/urdf/mini_hex_v2_with_foot.urdf"
         name = "hex_mini"  # actor name
         foot_name = ["foot"]  # name of the feet bodies, used to index body state and contact force tensors
@@ -80,7 +79,7 @@ class Reward:
     ang_vel_xy = RewardTerm(basic_reward.ang_vel_xy, -0.5)
     orientation = RewardTerm(basic_reward.orientation, -1.0)
     pos_limit = RewardTerm(basic_reward.dof_pos_limits, -5.0)
-    body_height = RewardTerm(basic_reward.base_height, weight=-5.0, cfg={"height_target": 0.40})
+    body_height = RewardTerm(basic_reward.base_height, weight=-10.0, cfg={"height_target": 0.40})
     collision = RewardTerm(basic_reward.collision, -3e-2)
     termination = RewardTerm(basic_reward.termination, -1e-7)
     # constrains on DOF
@@ -88,10 +87,8 @@ class Reward:
     action_rate = RewardTerm(basic_reward.action_rate, -0.5e-2)  # penalize changes in actions
     action_smoothness_1 = RewardTerm(hex_reward.reward_action_smoothness_1, -0.5e-2)  # 1-order smoothness
     action_smoothness_2 = RewardTerm(hex_reward.reward_action_smoothness_2, -1e-3)  # 2-order smoothness
-    # stand_still = RewardTerm(basic_reward.stand_still, -1.0)
     # constrains on gaits
     reward_hex_3_3_contact_ground = RewardTerm(hex_reward.reward_hex_3_3_contact_ground, 0.5)
-    # gaits = RewardTerm(hex_reward.reward_gait, 5e-3)
 
 
 # Actor Ovservations
@@ -161,7 +158,7 @@ class Event:
     random_motor = EventTerm(basic_event.random_motor_strength, mode="reset")
     random_pos = EventTerm(basic_event.random_motor_offset, mode="reset", cfg={"offset": [-0.1, 0.1]})
     random_coulomb_friction = EventTerm(basic_event.random_coulomb_friction, mode="reset", cfg={"range": [0.0001, 2.0]})
-
+    # push_vel = EventTerm(basic_event.random_changing_base_vel, mode="interval", interval={"global":15.}, cfg={"max":1.0})
 
 class Termination:
     time_out = TerminationTerm(basic_termination.time_out, time_out=True)
@@ -172,7 +169,7 @@ class Termination:
 
 
 class Action:
-    simulate_dt_too_short = True
+    simulate_dt_is_too_short = True
     randomize_coulomb_friction = True
     num_actions = 18
     action_scale = 0.5
@@ -180,7 +177,7 @@ class Action:
     scale = np.ones(num_actions, dtype=np.float32) * action_scale  # action scale
     scale[[0, 3, 6, 9, 12, 15]] *= hip_action_scale
     actions_scale = ActionScaleTerm(scale, 10.0)
-    action_compute = ActionComputeTerm(control_type="P", kp=20.0, kd=0.75, lag=6)
+    action_compute = ActionComputeTerm(control_type="P", kp=30.0, kd=0.85, lag=6)
 
 
 class Command:

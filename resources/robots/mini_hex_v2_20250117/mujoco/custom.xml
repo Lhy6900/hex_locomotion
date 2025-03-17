@@ -43,46 +43,46 @@
 <!-- terrain-->
 
 <!-- stairs-->
-<worldbody>
-    <geom type="box" pos= "1 0 0" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
-    <geom type="box" pos= "1.2 0 0.05" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
-    <geom type="box" pos= "1.4 0 0.1" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
-    <geom type="box" pos= "1.6 0 0.15" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
-    <geom type="box" pos= "1.8 0 0.2" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
-    <geom type="box" pos= "2.0 0 0.25" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
-    <geom type="box" pos= "2.2 0 0.3" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
-
-
-    <geom type="box" pos= "2.4 0 0.3" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
-    <geom type="box" pos= "2.6 0 0.25" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
-    <geom type="box" pos= "2.8 0 0.2" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
-    <geom type="box" pos= "3.0 0 0.15" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
-    <geom type="box" pos= "3.2 0 0.1" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
-    <geom type="box" pos= "3.4 0 0.05" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
-    <geom type="box" pos= "3.6 0 0.0" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
-
-</worldbody>
-
-
 <!--<worldbody>-->
-<!--    <geom type="box" pos= "1.0 0 0.0" size="0.15 1.5 0.075" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
-<!--    <geom type="box" pos= "1.3 0 0.1" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
-<!--    <geom type="box" pos= "1.6 0 0.2" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
-<!--    <geom type="box" pos= "1.9 0 0.3" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
-<!--    <geom type="box" pos= "2.2 0 0.4" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
-<!--    <geom type="box" pos= "2.5 0 0.5" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
-<!--    <geom type="box" pos= "2.8 0 0.6" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
+<!--    <geom type="box" pos= "1 0 0" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
+<!--    <geom type="box" pos= "1.2 0 0.05" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
+<!--    <geom type="box" pos= "1.4 0 0.1" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
+<!--    <geom type="box" pos= "1.6 0 0.15" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
+<!--    <geom type="box" pos= "1.8 0 0.2" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
+<!--    <geom type="box" pos= "2.0 0 0.25" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
+<!--    <geom type="box" pos= "2.2 0 0.3" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
 
 
-<!--    <geom type="box" pos= "3.1 0 0.6" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
-<!--    <geom type="box" pos= "3.4 0 0.5" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
-<!--    <geom type="box" pos= "3.7 0 0.4" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
-<!--    <geom type="box" pos= "4.0 0 0.3" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
-<!--    <geom type="box" pos= "4.3 0 0.2" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
-<!--    <geom type="box" pos= "4.6 0 0.1" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
-<!--    <geom type="box" pos= "4.9 0 0.0" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
+<!--    <geom type="box" pos= "2.4 0 0.3" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
+<!--    <geom type="box" pos= "2.6 0 0.25" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
+<!--    <geom type="box" pos= "2.8 0 0.2" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
+<!--    <geom type="box" pos= "3.0 0 0.15" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
+<!--    <geom type="box" pos= "3.2 0 0.1" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
+<!--    <geom type="box" pos= "3.4 0 0.05" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
+<!--    <geom type="box" pos= "3.6 0 0.0" size="0.1 1.5 0.05" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>-->
 
 <!--</worldbody>-->
+
+
+<worldbody>
+    <geom type="box" pos= "1.0 0 0.0" size="0.15 1.5 0.075" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
+    <geom type="box" pos= "1.3 0 0.1" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
+    <geom type="box" pos= "1.6 0 0.2" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
+    <geom type="box" pos= "1.9 0 0.3" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
+    <geom type="box" pos= "2.2 0 0.4" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
+    <geom type="box" pos= "2.5 0 0.5" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
+    <geom type="box" pos= "2.8 0 0.6" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
+
+
+    <geom type="box" pos= "3.1 0 0.6" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
+    <geom type="box" pos= "3.4 0 0.5" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
+    <geom type="box" pos= "3.7 0 0.4" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
+    <geom type="box" pos= "4.0 0 0.3" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
+    <geom type="box" pos= "4.3 0 0.2" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
+    <geom type="box" pos= "4.6 0 0.1" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
+    <geom type="box" pos= "4.9 0 0.0" size="0.15 1.5 0.1" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>
+
+</worldbody>
 
 <!-- <worldbody>
     <geom type="box" pos= "1.00 0 0.00" size="0.13 1.5 0.13" rgba="0.79216 0.81961 0.93333 0.5" solref="1e-3 1"/>

@@ -58,7 +58,6 @@ class Event:
     random_motor = EventTerm(basic_event.random_motor_strength, mode="reset")
     random_pos = EventTerm(basic_event.random_motor_offset, mode="reset", cfg={"offset": [-0.1, 0.1]})
 
-    # push_vel = EventTerm(basic_event.random_changing_base_vel, mode="interval", interval={"global":15.}, cfg={"max":1.0})
 
 
 class Termination:
@@ -69,7 +68,7 @@ class Termination:
 
 
 class Action:
-    simulate_dt_too_short = False
+    simulate_dt_is_too_short = False
     randomize_coulomb_friction = False
     action_scale = ActionScaleTerm(0.25, 10.0)
     action_compute = ActionComputeTerm(control_type="P", kp=20.0, kd=0.5)

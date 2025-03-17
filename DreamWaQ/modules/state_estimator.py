@@ -257,7 +257,7 @@ class SensorSimulator(nn.Module):
 
     def forward(self, obs_history):
         if self.use_vae:
-            [z, est], [latent_mu, latent_var, est_mu, est_var] = self.vae.sample(obs_history)
+            (z, est), (latent_mu, latent_var, est_mu, est_var) = self.vae.sample(obs_history)
             outputs = torch.cat([z, est], dim=1)
         else:
             # 0. feature shaper

@@ -14,9 +14,10 @@ from typing import Tuple, Dict
 from rl2_legged_gym.data import SimData, RobotData
 from rl2_legged_gym.rl_env_cfg import ManagerBasedRLEnvCfg
 from rl2_legged_gym.managers import RewardManager, TerminationManager, CommandManager, \
-                                EventManager, ObservationManager, ActionManager
+    EventManager, ObservationManager, ActionManager
 from rl2_legged_gym.utils import class_to_dict, torch_rand, get_height, prepare_props, VideoRecord
 from rl2_legged_gym.utils.terrain import Terrain
+
 
 class ManagerBasedRLEnv:
     """Based simulation environment for legged robot in Isaac Gym.
@@ -26,22 +27,23 @@ class ManagerBasedRLEnv:
         actor: a single or multiple rigid body in one env, typically one robot. Don't confuse it with the actor-critic algorithm.
         asset: a template for creating actors.
     """
+
     def __init__(self, cfg: ManagerBasedRLEnvCfg):
         self.cfg = cfg
-        self.cfg.terrain = Terrain(cfg.sim_data.terrain, cfg.sim_data.num_envs) # 迫不得已在此处同步config
+        self.cfg.terrain = Terrain(cfg.sim_data.terrain, cfg.sim_data.num_envs)  # 迫不得已在此处同步config
         self.sim_data = cfg.sim_data
         self.gym = gymapi.acquire_gym()
         self.create_sim()
         self.enable_viewer_sync = True
         self.viewer = None
-        self.gym.prepare_sim(self.sim)      # prepare simulation buffers and tensor storage for gym
+        self.gym.prepare_sim(self.sim)  # prepare simulation buffers and tensor storage for gym
         self.prepare_viewer_keyboard()
         if not self.sim_data.headless:
             self._set_camera(self.sim_data.viewer.pos, self.sim_data.viewer.lookat)
 
         self._init_buffers()
         self._load_manager()
-        self.step(self.robot_data.action) # init some nums
+        self.step(self.robot_data.action)  # init some nums
         self.reset(torch.arange(0, self.sim_data.num_envs, device=self.sim_data.device))
 
     def create_sim(self):
@@ -49,7 +51,7 @@ class ManagerBasedRLEnv:
 
         """
         self.sim_data.sim.dt = self.sim_data.dt / self.sim_data.decimation
-        sim_cfg = {"sim":class_to_dict(self.sim_data.sim)}
+        sim_cfg = {"sim": class_to_dict(self.sim_data.sim)}
         self.sim_params = gymapi.SimParams()
         gymutil.parse_sim_config(sim_cfg["sim"], self.sim_params)
         sim_device_type, self.sim_device_id = gymutil.parse_device_str(self.sim_data.device)
@@ -58,11 +60,11 @@ class ManagerBasedRLEnv:
         mesh_type = self.sim_data.terrain.mesh_type
 
         self.terrain: Terrain = self.cfg.terrain
-        if mesh_type=='plane':
+        if mesh_type == 'plane':
             self._create_ground_plane()
-        elif mesh_type=='heightfield':
+        elif mesh_type == 'heightfield':
             self._create_heightfield()
-        elif mesh_type=='trimesh':
+        elif mesh_type == 'trimesh':
             self._create_trimesh()
         self._create_envs()
 
@@ -84,10 +86,12 @@ class ManagerBasedRLEnv:
         self.dof_pos = self.dof_state.view(self.sim_data.num_envs, self.sim_data.num_dofs, 2)[..., 0]
         self.dof_vel = self.dof_state.view(self.sim_data.num_envs, self.sim_data.num_dofs, 2)[..., 1]
         self.base_quat = self.root_state[:, 3:7]
-        self.contact_force = gymtorch.wrap_tensor(net_contact_force).view(self.sim_data.num_envs, -1, 3) # shape: num_envs, num_bodies, xyz axis
+        self.contact_force = gymtorch.wrap_tensor(net_contact_force).view(self.sim_data.num_envs, -1,
+                                                                          3)  # shape: num_envs, num_bodies, xyz axis
         self.rigid_body_state = gymtorch.wrap_tensor(rigid_body_state)[:self.sim_data.num_envs * self.num_bodies, :]
 
-        gym_tensor = (self.root_state, self.dof_state, self.dof_pos, self.dof_vel, self.base_quat, self.contact_force, self.rigid_body_state) # for
+        gym_tensor = (self.root_state, self.dof_state, self.dof_pos, self.dof_vel, self.base_pos,
+                      self.base_quat, self.contact_force, self.rigid_body_state)  # for
         gym_env = (self.sim, self.gym, self.robot_asset, self.envs, self.actor_handles)
         robot_data_terms = self.cfg.robot_data_terms
         extra_gym_info = dict()
@@ -117,7 +121,7 @@ class ManagerBasedRLEnv:
         # apply startup term in event manager
         self.event_manager.apply_startup_terms()
 
-    #--------------- step func ---------------
+    # --------------- step func ---------------
     def step(self, action: torch.Tensor):
         """Execute one time-step of the environment's dynamics and reset terminated environments.
 
@@ -161,9 +165,12 @@ class ManagerBasedRLEnv:
         self.robot_data.common_step_counter += 1  # total step (common for all envs)
         # prepare quantities
         self.robot_data.base_quat[:] = self.robot_data.root_state[:, 3:7]
-        self.robot_data.base_lin_vel[:] = quat_rotate_inverse(self.robot_data.base_quat, self.robot_data.root_state[:, 7:10])
-        self.robot_data.base_ang_vel[:] = quat_rotate_inverse(self.robot_data.base_quat, self.robot_data.root_state[:, 10:13])
-        self.robot_data.projected_gravity[:] = quat_rotate_inverse(self.robot_data.base_quat, self.robot_data.gravity_vec)
+        self.robot_data.base_lin_vel[:] = quat_rotate_inverse(self.robot_data.base_quat,
+                                                              self.robot_data.root_state[:, 7:10])
+        self.robot_data.base_ang_vel[:] = quat_rotate_inverse(self.robot_data.base_quat,
+                                                              self.robot_data.root_state[:, 10:13])
+        self.robot_data.projected_gravity[:] = quat_rotate_inverse(self.robot_data.base_quat,
+                                                                   self.robot_data.gravity_vec)
         self.robot_data.measured_height = get_height(self.sim_data, self.robot_data, self.robot_data.height_point)
         self.robot_data.compute_term()
         # check terminations
@@ -184,7 +191,7 @@ class ManagerBasedRLEnv:
         # step interval&tirgger events
         self.event_manager.apply()
         # compute observations 更新观察值
-        self.robot_data.obs = self.obs_manager.compute()# note: done after reset to get the correct observations for reset envs
+        self.robot_data.obs = self.obs_manager.compute()  # note: done after reset to get the correct observations for reset envs
         # post prepared quantities
         self.robot_data.last_last_action = self.robot_data.last_action[:].clone()
         self.robot_data.last_action[:] = self.robot_data.action[:].clone()
@@ -199,7 +206,7 @@ class ManagerBasedRLEnv:
         self.robot_data.extras["log"].update(info)
         info = self.reward_manager.reset(env_ids)
         self.robot_data.extras["log"].update(info)
-        info = self.command_manager.reset(env_ids) # after reward
+        info = self.command_manager.reset(env_ids)  # after reward
         self.robot_data.extras["log"].update(info)
         info = self.action_manager.reset(env_ids)
         self.robot_data.extras["log"].update(info)
@@ -209,12 +216,12 @@ class ManagerBasedRLEnv:
         self.robot_data.extras["log"].update(info)
         info = self.obs_manager.reset(env_ids)
         self.robot_data.extras["log"].update(info)
-        self.robot_data.extras["time_outs"] = self.termination_manager.time_out # for bootstrapping
+        self.robot_data.extras["time_outs"] = self.termination_manager.time_out  # for bootstrapping
         self._reset_robots(env_ids)
 
     def _reset_robots(self, env_ids):
         """reset func, dof_state/root_state is reseted by event manager"""
-        env_ids_int32 = env_ids.to(dtype = torch.int32)
+        env_ids_int32 = env_ids.to(dtype=torch.int32)
         self.gym.set_dof_state_tensor_indexed(self.sim,
                                               gymtorch.unwrap_tensor(self.dof_state),
                                               gymtorch.unwrap_tensor(env_ids_int32), len(env_ids_int32))
@@ -227,8 +234,8 @@ class ManagerBasedRLEnv:
         if self.record_camera == None:
             self.camera_handle = self.gym.create_camera_sensor(self.envs[0], gymapi.CameraProperties())
             local_transform = gymapi.Transform()
-            local_transform.p = gymapi.Vec3(-3.,-3.,2.)
-            local_transform.r = gymapi.Quat.from_axis_angle(gymapi.Vec3(0,1,0.5), np.radians(45.0))
+            local_transform.p = gymapi.Vec3(-3., -3., 2.)
+            local_transform.r = gymapi.Quat.from_axis_angle(gymapi.Vec3(0, 1, 0.5), np.radians(45.0))
             self.gym.attach_camera_to_body(self.camera_handle, self.envs[0],
                                            0, local_transform, gymapi.FOLLOW_POSITION)
         if self.video_record != None:
@@ -247,7 +254,8 @@ class ManagerBasedRLEnv:
         plane_params.restitution = self.sim_data.terrain.restitution
         self.gym.add_ground(self.sim, plane_params)
         self.height_sample = torch.tensor(self.terrain.heightsamples).view(self.terrain.tot_rows,
-                                                                            self.terrain.tot_cols).to(self.sim_data.device)
+                                                                           self.terrain.tot_cols).to(
+            self.sim_data.device)
 
     def _create_heightfield(self):
         """ Adds a heightfield terrain to the simulation, sets parameters based on the cfg.
@@ -267,7 +275,8 @@ class ManagerBasedRLEnv:
         # print(self.terrain.heightsamples.shape, hf_params.nbRows, hf_params.nbColumns)
         self.gym.add_heightfield(self.sim, self.terrain.heightsamples.T, hf_params)
         self.height_sample = torch.tensor(self.terrain.heightsamples).view(self.terrain.tot_rows,
-                                                                            self.terrain.tot_cols).to(self.sim_data.device)
+                                                                           self.terrain.tot_cols).to(
+            self.sim_data.device)
 
     def _create_trimesh(self):
         """ Adds a triangle mesh terrain to the simulation, sets parameters based on the cfg.
@@ -284,7 +293,8 @@ class ManagerBasedRLEnv:
         self.gym.add_triangle_mesh(self.sim, self.terrain.vertices.flatten(order='C'),
                                    self.terrain.triangles.flatten(order='C'), tm_params)
         self.height_sample = torch.tensor(self.terrain.heightsamples).view(self.terrain.tot_rows,
-                                                                            self.terrain.tot_cols).to(self.sim_data.device)
+                                                                           self.terrain.tot_cols).to(
+            self.sim_data.device)
 
     def _create_envs(self):
         """ Creates environments:
@@ -319,9 +329,10 @@ class ManagerBasedRLEnv:
         asset_options.disable_gravity = self.sim_data.asset.disable_gravity
 
         self.robot_asset = self.gym.load_asset(self.sim, asset_root, asset_file, asset_options)
-        self.num_dofs = self.gym.get_asset_dof_count(self.robot_asset)      # dof of one robot
-        self.num_bodies = self.gym.get_asset_rigid_body_count(self.robot_asset) # bodies of one robot
-        self.dof_props_asset = self.gym.get_asset_dof_properties(self.robot_asset) # array of DOF properties of one robot
+        self.num_dofs = self.gym.get_asset_dof_count(self.robot_asset)  # dof of one robot
+        self.num_bodies = self.gym.get_asset_rigid_body_count(self.robot_asset)  # bodies of one robot
+        self.dof_props_asset = self.gym.get_asset_dof_properties(
+            self.robot_asset)  # array of DOF properties of one robot
 
         self.sim_data.num_dofs = self.num_dofs
         self.sim_data.num_bodies = self.num_bodies
@@ -349,10 +360,10 @@ class ManagerBasedRLEnv:
             pos = self.env_origins[i].clone()
             pos[2] += self.sim_data.init_state.pos[2]
             if self.sim_data.terrain.mesh_type in ["heightfield", "trimesh"]:
-                pos[:2] += torch_rand(-1., 1., (2,1), device=self.sim_data.device).squeeze(1)
+                pos[:2] += torch_rand(-1., 1., (2, 1), device=self.sim_data.device).squeeze(1)
             start_pose.p = gymapi.Vec3(*pos)
             robot_handle = self.gym.create_actor(env_handle, self.robot_asset, start_pose, "robot", i,
-                                                  self.sim_data.asset.self_collisions, 0)
+                                                 self.sim_data.asset.self_collisions, 0)
             self.envs.append(env_handle)
             self.actor_handles.append(robot_handle)
 
@@ -402,23 +413,25 @@ class ManagerBasedRLEnv:
                     self.camera_pos += 2.0 * self.camera_direction
                     self._set_camera(self.camera_pos, self.camera_direction + self.camera_pos)
                 if evt.action == 's' and evt.value > 0:
-                    self.camera_pos -= 2.0 *  self.camera_direction
+                    self.camera_pos -= 2.0 * self.camera_direction
                     self._set_camera(self.camera_pos, self.camera_direction + self.camera_pos)
                 if evt.action == 'e' and evt.value > 0:
                     self.theta -= 0.1
                     self.camera_direction = np.array([np.cos(self.theta), np.sin(self.theta), 0.])
-                    self.camera_direction2 = np.array([np.cos(self.theta + 0.5 * np.pi), np.sin(self.theta + 0.5 * np.pi), 0.])
+                    self.camera_direction2 = np.array(
+                        [np.cos(self.theta + 0.5 * np.pi), np.sin(self.theta + 0.5 * np.pi), 0.])
                     self._set_camera(self.camera_pos, self.camera_direction + self.camera_pos)
                 if evt.action == 'q' and evt.value > 0:
                     self.theta += 0.1
                     self.camera_direction = np.array([np.cos(self.theta), np.sin(self.theta), 0.])
-                    self.camera_direction2 = np.array([np.cos(self.theta + 0.5 * np.pi), np.sin(self.theta + 0.5 * np.pi), 0.])
+                    self.camera_direction2 = np.array(
+                        [np.cos(self.theta + 0.5 * np.pi), np.sin(self.theta + 0.5 * np.pi), 0.])
                     self._set_camera(self.camera_pos, self.camera_direction + self.camera_pos)
                 if evt.action == 'd' and evt.value > 0:
                     self.camera_pos -= 2.0 * self.camera_direction2
                     self._set_camera(self.camera_pos, self.camera_direction + self.camera_pos)
                 if evt.action == 'a' and evt.value > 0:
-                    self.camera_pos += 2.0 *  self.camera_direction2
+                    self.camera_pos += 2.0 * self.camera_direction2
                     self._set_camera(self.camera_pos, self.camera_direction + self.camera_pos)
 
             # fetch results
@@ -476,7 +489,7 @@ class ManagerBasedRLEnv:
             self.camera_pos = np.array(self.sim_data.viewer.pos, dtype=float)
             self.camera_lookat = np.array(self.sim_data.viewer.lookat, dtype=float)
 
-    def _set_camera(self,pos,lookat):
+    def _set_camera(self, pos, lookat):
         cam_pos = gymapi.Vec3(*pos)
         cam_target = gymapi.Vec3(*lookat)
         self.gym.viewer_camera_look_at(self.viewer, None, cam_pos, cam_target)
