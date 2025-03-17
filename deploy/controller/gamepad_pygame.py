@@ -72,11 +72,11 @@ class GamepadPygame:
     def _handle_axis(self, event):
         # Handle axis movements (joystick axes)
         if event.axis == 0:  # Left joystick X axis
-            self._vel_y = -0.75 * event.value * self._vel_y_max
+            self._vel_y =  -1 * event.value * self._vel_y_max
         elif event.axis == 1:  # Left joystick Y axis
-            self._vel_x = -0.75 * event.value * self._vel_x_max
-        elif event.axis == 3:  # Right joystick X axis
-            self._vel_yaw = event.value * self._vel_yaw_max
+            self._vel_x = -1 * event.value * self._vel_x_max
+        elif event.axis == 2:  # Right joystick X axis
+            self._vel_yaw = -1 *  event.value * self._vel_yaw_max
 
     def disable(self):
         self.enable = False

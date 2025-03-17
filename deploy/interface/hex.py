@@ -23,7 +23,7 @@ class Hex:
         self.observation = np.zeros(64)  # motor:18*3, imu:10
 
         self.logger = SimpleLogger()
-
+        self.gamepad_cmd = np.zeros(3)
         self._dof_pos = np.zeros(18)
         self._dof_vel = np.zeros(18)
         self._dof_torque = np.zeros(18)
@@ -62,6 +62,7 @@ class Hex:
         self.logger.log('base_ang_vel', self.base_ang_vel)
         self.logger.log('action', self.command)
         self.logger.log('dof_torque', self.dof_torque)
+        self.logger.log('cmd', self.gamepad_cmd)
 
     def _nap(self):
         """Sleep for the remainder of self.dt"""

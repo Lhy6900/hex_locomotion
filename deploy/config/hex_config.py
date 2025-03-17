@@ -3,16 +3,16 @@ import numpy as np
 
 class Config:
     is_real = False  # real robot or not
-    fixed_command = True  # True 则不使用手柄，使用下面的固定命令 False 使用手柄
-    command = [0.8, 0, 0]
-    model_path = "./models/model_6000.pt"
+    fixed_command = False  # True 则不使用手柄，使用下面的固定命令 False 使用手柄
+    command = [0.1, 0, 0]
+    model_path = "./models/model_1000.pt"
 
     # control params
     dt = 0.005
     decimation = 4
     # kp & kd during stand up
-    stand_kp = 30.0
-    stand_kd = 0.8
+    stand_kp = 20.0
+    stand_kd = 0.75
     # kp & kd during walking
     kp = 20.
     kd = 0.75
@@ -53,8 +53,8 @@ class Config:
 
     class gamepad:
         vel_x_max = 1.0
-        vel_y_max = 0.5
-        vel_yaw_max = 0.5
+        vel_y_max = 1.0
+        vel_yaw_max = 1.0
 
     class sim:
         init_kp = 10.0

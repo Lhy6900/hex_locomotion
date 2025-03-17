@@ -491,7 +491,7 @@ class HexPPO(PPO):
                 value_loss = (returns_batch - value_batch).pow(2).mean()
 
             loss = (
-                    surrogate_loss * 10 # 0.002
+                    surrogate_loss # 0.002
                     + self.cfg.algorithm.value_loss_coef * value_loss # value_loss_coef = 1 0.012
                     - self.entropy_coef * entropy_batch.mean() # entropy_coef 0.0015 25 0.0375
             )

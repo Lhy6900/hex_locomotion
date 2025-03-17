@@ -20,6 +20,7 @@ class Hex:
         self.viewer = mujoco_viewer.MujocoViewer(self.model, self.data)
 
         # init buffers
+        self.gamepad_cmd = np.zeros(3)
         self.command = np.zeros(18)
         self.tau = np.zeros(18)
         self._dof_pos = np.zeros(18)
@@ -65,6 +66,7 @@ class Hex:
         self.logger.log('base_ang_vel', self.base_ang_vel)
         self.logger.log('action', self.command)
         self.logger.log('dof_torque', self.dof_torque)
+        self.logger.log('cmd', self.gamepad_cmd)
 
     def reset(self):
         self.data.qpos[0:3] = np.array([0, 0, 0.10])  # 起始的x-y-z

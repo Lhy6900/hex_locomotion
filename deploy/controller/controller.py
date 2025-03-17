@@ -7,6 +7,8 @@ from pathlib import Path
 from config.hex_config import Config
 import platform
 
+from matplotlib import pyplot as plt
+
 
 class BaseController:
     def __init__(self, cfg: Config) -> None:
@@ -56,8 +58,7 @@ class BaseController:
         self.stand_up()
         while True:
             self.step(self.cfg.kp, self.cfg.kd, self.action)
-
-            np.savez(f"./data/temp_log_gamepad.npz", **self._robot.logger)
+            # np.savez(f"./data/temp_log_gamepad.npz", **self._robot.logger)
             if (not self.cfg.fixed_command) and self.gp.connected and self.gp.b_pressed:
                 break
             if (not self.cfg.fixed_command) and self.gp.connected and self.gp.a_pressed:
@@ -136,6 +137,8 @@ class BaseController:
         if not self.cfg.fixed_command and self.gp.connected:
             if self.MAC:
                 self.gp.update()
+            self._robot.gamepad_cmd = np.array([self.gp.vel_x, self.gp.vel_y, self.gp.vel_yaw])
             return np.array([self.gp.vel_x, self.gp.vel_y, self.gp.vel_yaw])
         else:
+            self._robot.gamepad_cmd = self.cfg.command
             return self.cfg.command

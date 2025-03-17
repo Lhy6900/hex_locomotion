@@ -66,10 +66,10 @@ class Gamepad:
         elif event.ev_type == 'Key' and event.code == 'BTN_WEST':
             self._y_pressed = bool(event.state)
         elif event.ev_type == 'Absolute' and event.code == 'ABS_X':
-            self._vel_y = -0.75 * event.state / 32767 * self._vel_y_max
+            self._vel_y = -1 * event.state / 32767 * self._vel_y_max
             pass
         elif event.ev_type == 'Absolute' and event.code == 'ABS_Y':
-            self._vel_x = -0.75 * event.state / 32767 * self._vel_x_max
+            self._vel_x = -1 * event.state / 32767 * self._vel_x_max
         elif event.ev_type == 'Absolute' and event.code == 'ABS_RX':
             self._vel_yaw = event.state / 32767 * self._vel_yaw_max
         else:

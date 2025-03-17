@@ -27,7 +27,8 @@ class HexController(BaseController):
             state_estimation_type=["base_lin_vel"]
         )
 
-        loaded_dict = torch.load(self.cfg.model_path, map_location='mps', weights_only=True)
+        # loaded_dict = torch.load(self.cfg.model_path, map_location='mps', weights_only=True)
+        loaded_dict = torch.load(self.cfg.model_path, map_location='cpu')
         self.policy.load_state_dict(loaded_dict['model_state_dict'])
 
     def processing_observation(

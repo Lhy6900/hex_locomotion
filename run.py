@@ -69,8 +69,7 @@ if __name__ == '__main__':
 
     train_cfg = HexRunnerCfg()
     env_cfg: ManagerBasedRLEnvCfg = hex_cfg
-    # path = "logs/drwamwaq_noise0.2_scale1_base_height/Feb28_12-38-35_HexMini/model_6500.pt"
-    path = "logs/debug/Mar06_06-16-30_HexMini/model_500.pt"
+    path = "logs/debug_3_3/Mar16_14-52-17_HexMini/model_1800.pt"
     # change up lines for your own env
 
     args, env_cfg, train_cfg = prepare_args(env_cfg, train_cfg)

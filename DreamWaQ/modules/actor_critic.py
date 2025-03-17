@@ -261,6 +261,7 @@ class ActorCriticWithSensorSimulator(ActorCritic):
                 use_moe=use_moe,
                 use_transformer=use_transformer,
                 use_vae=use_vae,  # 类 dreamwaq
+                use_variational_inference=False,
             )
             total_estimation_dim = self.sensor_simulator.total_state_estimation_dims
         else:
@@ -317,8 +318,7 @@ class ActorCriticWithSensorSimulator(ActorCritic):
                 obs = torch.cat([obs, state_estimation], dim=1)  # sequence -> state_estimation_type
 
         action_mean = self.actor(obs)
-        self.update_distribution(action_mean)
-        return self.distribution.sample()
+        return action_mean
 
     @property
     def num_states(self):

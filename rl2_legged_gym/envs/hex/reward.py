@@ -49,3 +49,34 @@ class hex_reward:
                 torch.sum(torch.square(leg_2_actions - leg_3_actions), dim=1) + \
                 torch.sum(torch.square(leg_2_actions - leg_6_actions), dim=1) + \
                 torch.sum(torch.square(leg_3_actions - leg_6_actions), dim=1)
+
+    def reward_joint_power_coefficient_variation(sim_data: SimData, robot_data: RobotData, cfg: dict):
+        # Using the coefficient of variation to measure the power load variation of six legs, with the power of a single leg as the unit.
+        r = torch.clamp(robot_data.dof_vel * robot_data.torque, min=0.0)
+
+        leg_powers = torch.torch.stack([
+            r[:, 0:3].sum(dim=1),
+            r[:, 3:6].sum(dim=1),
+            r[:, 6:9].sum(dim=1),
+            r[:, 9:12].sum(dim=1),
+            r[:, 12:15].sum(dim=1),
+            r[:, 15:18].sum(dim=1)
+        ], dim=1)
+
+        mean_power = torch.mean(leg_powers)
+        std_power = torch.std(leg_powers, unbiased=True)
+        cv = std_power / mean_power
+
+        return cv
+
+    def reward_hex_3_3_contact_ground(sim_data: SimData, robot_data: RobotData, cfg: dict):
+        contact_filt = torch.logical_or(robot_data.last_contact[:, :, 0], robot_data.last_contact[:, :, 1])
+        # 第一种情况: 索引 0, 3, 4 着地，索引 1, 2, 5 腾空
+        condition1 = torch.all(contact_filt[:, [0, 3, 4]], dim=1) & ~torch.any(contact_filt[:, [1, 2, 5]], dim=1)
+        # 第二种情况: 索引 1, 2, 5 着地，索引 0, 3, 4 腾空
+        condition2 = torch.all(contact_filt[:, [1, 2, 5]], dim=1) & ~torch.any(contact_filt[:, [0, 3, 4]], dim=1)
+        # 给予奖励
+        reward = (condition1 | condition2).float()
+
+        return reward
+

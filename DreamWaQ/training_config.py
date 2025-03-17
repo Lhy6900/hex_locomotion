@@ -80,12 +80,13 @@ class RunnerCfg(BasicRunnerCfg):
 
 class HexRunnerCfg(BasicRunnerCfg):
     class algorithm(BasicRunnerCfg.algorithm):
-        learning_rate = 1.e-3
+        learning_rate = 1e-3
         state_estimator_learning_rate = 5.e-4
         vae_learning_rate = 5.e-4  # for dreamwaq series
         kl_weight = 1.
-        entropy_coef = 0.015
-        schedule = 'fixed'  # could be adaptive, fixed
+        entropy_coef = 0.0175
+        value_loss_coef = 0.1
+        schedule = 'adaptive'  # could be adaptive, fixed
 
     class policy:
         init_noise_std = 0.5

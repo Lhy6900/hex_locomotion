@@ -92,8 +92,17 @@ class ActionManager:
             torch.Tensor: torque
         """
         action_scaled = action * self.action_scale
-        self.robot_data.lag_buffer = self.robot_data.lag_buffer[1:] + [action_scaled.clone()]
+
+        # command drop randomization -> overcome "dt is too short"
+        if self.cfg.simulate_dt_is_too_short:
+            if np.random.rand() < 0.1:
+                # repeat cmd to simulate lags, drop commands
+                self.robot_data.lag_buffer = self.robot_data.lag_buffer[1:] + self.robot_data.lag_buffer[-1]
+            else:
+                self.robot_data.lag_buffer = self.robot_data.lag_buffer[1:] + [action_scaled.clone()]
+
         target = self.robot_data.lag_buffer[0]
+
         if self.control_type == "P":
             self.joint_pos_target = target + self.robot_data.default_dof_pos  # use broadcast implicitly
             torque = self.robot_data.p_gain * self.kp * (
