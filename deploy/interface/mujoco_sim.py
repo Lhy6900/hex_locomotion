@@ -1,14 +1,16 @@
+import time
+
 import numpy as np
 import mujoco
 import mujoco_viewer
 from scipy.spatial.transform import Rotation as R
 from utils.logger import SimpleLogger
 from config.hex_config import Config
-
-
+import mujoco.viewer
 class Hex:
     def __init__(self, cfg: Config) -> None:
         self.cfg = cfg
+        self.dt = self.cfg.dt
         # 蹲着的位置
         self.init_pos = self.cfg.sim.init_pos
         # 初始的Kp & Kd
@@ -18,6 +20,7 @@ class Hex:
         self.model = mujoco.MjModel.from_xml_path(self.cfg.sim.xml_path)
         self.data = mujoco.MjData(self.model)
         self.viewer = mujoco_viewer.MujocoViewer(self.model, self.data)
+        # TODO self.model.opt.timestep = self.dt / self.cfg.decimation
 
         # init buffers
         self.gamepad_cmd = np.zeros(3)
@@ -29,6 +32,7 @@ class Hex:
         self._base_ang_vel = np.zeros(3)
         self._base_lin_vel = np.zeros(3)
         self._base_quat = np.zeros(4)
+        self._last_step_time = time.time()
 
         self.num_lag = self.cfg.sim.send_recv_lag
         self.lag_buffer = [np.array(self.init_pos) for _ in range(self.num_lag)]

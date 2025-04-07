@@ -11,7 +11,6 @@ import torch
 from controller.controller import BaseController
 from config.hex_config import Config
 
-
 class HexController(BaseController):
     def __init__(self, cfg: Config) -> None:
         super().__init__(cfg)
@@ -22,16 +21,29 @@ class HexController(BaseController):
             num_actions=self.cfg.num_actions,
             num_history=self.cfg.num_obs_his,
             activation="elu",
-            actor_hidden_dims=[512, 256, 128],  # TODO 改从config读入
-            critic_hidden_dims=[512, 256, 128],  # TODO 改从config读入
-            state_estimation_type=["base_lin_vel"]
+            actor_hidden_dims=[64, 64, 64],  # TODO 改从config读入
+            # critic_hidden_dims=[64, 64, 64],  # TODO 改从config读入
+            critic_hidden_dims=[1024, 512, 256],  # TODO 改从config读入
+            state_estimation_type=[
+                "base_force",
+                "base_height",
+                "base_lin_vel",
+                "calf_angular_velocity",
+                "calf_force",
+                "calf_linear_velocity",
+                "calf_position",
+                "foot_angular_velocity",
+                "foot_force",
+                "foot_linear_velocity",
+                "foot_position"
+            ]
         )
 
-        loaded_dict = torch.load(self.cfg.model_path, map_location='mps', weights_only=True)
-        # loaded_dict = torch.load(self.cfg.model_path, map_location='cpu')
+        # loaded_dict = torch.load(self.cfg.model_path, map_location='mps', weights_only=True)
+        loaded_dict = torch.load(self.cfg.model_path, map_location='cpu')
         self.policy.load_state_dict(loaded_dict['model_state_dict'])
-        # to static graph
-        # self.policy = torch.jit.script(self.policy)
+
+        # print(sum([p.numel() for p in self.policy.sensor_simulator.parameters() if p.requires_grad]))
 
     def processing_observation(
             self,

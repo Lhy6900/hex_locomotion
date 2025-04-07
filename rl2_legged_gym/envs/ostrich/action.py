@@ -1,6 +1,6 @@
 import torch
 import numpy as np
-from RL2_legged_gym.data import SimData, RobotData
+from rl2_legged_gym.data import SimData, RobotData
 
 def P_control_with_ankle_limit(sim_data:SimData, robot_data:RobotData, target, kp, kd):
     joint_pos_target = target + robot_data.default_dof_pos

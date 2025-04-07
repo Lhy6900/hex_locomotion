@@ -216,11 +216,13 @@ class ActorCriticWithSensorSimulator(ActorCritic):
         self.std = nn.Parameter(init_noise_std * torch.ones(num_actions))
         self.distribution = None
         # TODO 这几个参数通过config读入
-        sensor_simulator_hidden_dims = 256
-        use_moe = False
+        sensor_simulator_hidden_dims = 64
+        use_moe = True
         use_transformer = False
         use_vae = False
+        use_variational_inference = True
         self.use_vae = use_vae
+        self.diff = 2
 
         if 'none' in state_estimation_type:
             state_estimation_type.remove('none')  # remove 'none'
@@ -261,7 +263,8 @@ class ActorCriticWithSensorSimulator(ActorCritic):
                 use_moe=use_moe,
                 use_transformer=use_transformer,
                 use_vae=use_vae,  # 类 dreamwaq
-                use_variational_inference=False,
+                use_variational_inference=use_variational_inference,
+                diff=self.diff
             )
             total_estimation_dim = self.sensor_simulator.total_state_estimation_dims
         else:
@@ -274,9 +277,10 @@ class ActorCriticWithSensorSimulator(ActorCritic):
             activation=self.activation,
             hidden_dims=actor_hidden_dims,
         )
-
         self.critic = Critic(
+            # TODO
             input_size=num_obs + num_privileged_obs + total_estimation_dim,
+            # input_size=num_obs + num_privileged_obs,
             output_size=1,
             activation=self.activation,
             hidden_dims=critic_hidden_dims,
@@ -299,7 +303,9 @@ class ActorCriticWithSensorSimulator(ActorCritic):
         return self.distribution.sample()
 
     def get_critic_output(self, obs, privileged_obs, estimation_values):
+        # TODO
         if self.state_estimation_flag:
+        # if False:
             obs = torch.cat([obs, privileged_obs, estimation_values], dim=1)
         else:
             obs = torch.cat([obs, privileged_obs], dim=1)
@@ -310,11 +316,13 @@ class ActorCriticWithSensorSimulator(ActorCritic):
         obs = obs_dict["obs"]
         if self.state_estimation_flag:
             if self.use_vae:
+                # TODO 还是存在变分
                 latent_mu, est_mu = self.sensor_simulator.vae.inference(obs_dict["obs_history"])
                 latent = torch.cat([latent_mu, est_mu], dim=1)
                 obs = torch.cat([obs_dict["obs"], latent], dim=1)
             else:
-                state_estimation = self.sensor_simulator(obs_dict["obs_history"])
+                # TODO false 存在变分 true不存在
+                state_estimation = self.sensor_simulator(obs_dict["obs_history"], inference=False)
                 obs = torch.cat([obs, state_estimation], dim=1)  # sequence -> state_estimation_type
 
         action_mean = self.actor(obs)

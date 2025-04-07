@@ -147,7 +147,7 @@ class RobotData:
         self.sim_data = sim_data
 
         # update directly from gym
-        self.root_state, self.dof_state, self.dof_pos, self.dof_vel, \
+        self.root_state, self.dof_state, self.dof_pos, self.dof_vel, self.base_pos, \
             self.base_quat, self.contact_force, self.rigid_body_state = gym_tensor
         self.gym_env = gym_env  # (self.gym, self.robot_asset, self.envs, self.actor_handles)
         self.extra_gym_info = extra_gym_info
