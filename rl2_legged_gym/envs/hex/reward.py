@@ -104,22 +104,25 @@ class hex_reward:
         return reward
 
     def reward_3_3(sim_data: SimData, robot_data: RobotData, cfg: dict):
-        # stand still -> synchronize
-        reward_3_3_synchronize = - 0.5 * hex_reward.reward_3_3_synchronize(sim_data, robot_data, cfg)
+        # stand still -> all foot contact ground
+        contact_filt = torch.logical_or(robot_data.last_contact[:, :, 0], robot_data.last_contact[:, :, 1])
+        reward_all_foot_on_ground = 1 * torch.all(contact_filt[:, :], dim=1)
+
         # pace -> gentle contact
         reward_3_3_contact_ground = hex_reward.reward_3_3_contact_ground(sim_data, robot_data, cfg)
-        reward_3_3_brisk_pace = - 0.001 * hex_reward.brisk_pace(sim_data, robot_data, cfg)
+        reward_3_3_brisk_pace = - 0.01 * hex_reward.brisk_pace(sim_data, robot_data, cfg)
 
         cmd_norm = torch.norm(robot_data.command[:, :2], dim=1)
 
-        reward = torch.where(cmd_norm < 0.1, reward_3_3_synchronize, reward_3_3_contact_ground + reward_3_3_brisk_pace)
+        reward = torch.where(cmd_norm < 0.1, reward_all_foot_on_ground,
+                             reward_3_3_contact_ground + reward_3_3_brisk_pace)
 
         return reward
 
     def reward_pose(sim_data: SimData, robot_data: RobotData, cfg: dict):
         # Stay close to the default pose.
         device = robot_data.dof_pos.device
-        # only penalize hip
-        weight = torch.tensor([1.0, 0.0, 0.0] * 6).to(device)
+        weight = cfg.get('weight', [1.0, 1.0, 1.0])
+        weight = torch.tensor(weight * 6).to(device)
         return torch.exp(
             -torch.sum(torch.square(robot_data.dof_pos - robot_data.default_dof_pos) * weight, dim=1))
