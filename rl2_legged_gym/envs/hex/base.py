@@ -95,7 +95,8 @@ class Reward:
     # constrains on gaits
     reward_gaits = RewardTerm(hex_reward.reward_3_3_synchronize, -1e-2)
     # reward_gaits = RewardTerm(hex_reward.reward_3_3, 0.5)
-    reward_pose = RewardTerm(hex_reward.reward_pose, 0.25)
+    reward_pose = RewardTerm(hex_reward.reward_pose, 0.25, {"weight": [1.0, 0, 0]}) #
+
 
 # Actor Ovservations
 ang_vel = ObservationTerm(basic_obs.base_ang_vel, noise=noise.uniform_noise(), scale=1.0)  # IMU 3

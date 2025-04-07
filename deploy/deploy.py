@@ -11,6 +11,7 @@ import torch
 from controller.controller import BaseController
 from config.hex_config import Config
 
+
 class HexController(BaseController):
     def __init__(self, cfg: Config) -> None:
         super().__init__(cfg)
@@ -39,11 +40,8 @@ class HexController(BaseController):
             ]
         )
 
-        # loaded_dict = torch.load(self.cfg.model_path, map_location='mps', weights_only=True)
         loaded_dict = torch.load(self.cfg.model_path, map_location='cpu')
         self.policy.load_state_dict(loaded_dict['model_state_dict'])
-
-        # print(sum([p.numel() for p in self.policy.sensor_simulator.parameters() if p.requires_grad]))
 
     def processing_observation(
             self,

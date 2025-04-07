@@ -5,10 +5,11 @@ class Config:
     is_real = False  # real robot or not
     fixed_command = False  # True 则不使用手柄，使用下面的固定命令 False 使用手柄
     command = [0.0, 0, 0]
-    model_path = "./models/stand_still_old_33/Apr03_23-17-04_HexMini/model_50000.pt"
+    # model_path = "./models/stand_still_old_33/Apr03_23-17-04_HexMini/model_50000.pt"
     # model_path = "./models/temp/model_19000_new_33_hip_on.pt"
     # model_path = "./models/temp/model_46000_old_33.pt"
     # model_path = "./models/temp/model_18500_old_33_hip_on.pt"
+    model_path = "./models/model_1000.pt"
 
     # control params
     dt = 0.005
