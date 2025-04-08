@@ -169,6 +169,7 @@ class SensorSimulator(nn.Module):
             state_estimation_dim_dict,
             hidden_dims,
             num_latent,
+            depth_img_size=None,
             use_moe=False,
             use_transformer=False,
             use_vae=False,
@@ -188,6 +189,7 @@ class SensorSimulator(nn.Module):
         self.num_history = num_history - diff
         self.state_estimation_dim_dict = state_estimation_dim_dict
         self.hidden_dims = hidden_dims
+        self.depth_img_size = depth_img_size
         # choose which architecture to use
         self.use_moe = use_moe
         self.use_vae = use_vae
@@ -260,9 +262,36 @@ class SensorSimulator(nn.Module):
         self.sensor_selector = nn.Linear(self.num_obs * self.num_history,
                                          sum(self.state_estimation_dim_dict.values()))
         self.layer_norm = nn.LayerNorm(sum(self.state_estimation_dim_dict.values()))
+
+        if depth_img_size:
+            kernel_size = 5
+            padding = 1
+            stride = 1
+
+            self.cnn = nn.Conv2d(
+                in_channels=kernel_size,
+                out_channels=1,
+                kernel_size=(kernel_size, kernel_size),
+                stride=(stride, stride),
+                padding=(padding, padding)
+            )
+            # [(H_in + 2 * padding - dilation * (kernel_size - 1) - 1) / stride] + 1
+            w = int(((depth_img_size[1] + 2 * padding - 1 * (kernel_size - 1) - 1) / stride) + 1)
+            h = int(((depth_img_size[2] + 2 * padding - 1 * (kernel_size - 1) - 1) / stride) + 1)
+            self.depth_shaper = nn.Linear(
+                in_features=w * h,
+                out_features=self.hidden_dims,
+            )
+
         self.criterion = nn.MSELoss(reduction="none")
 
-    def forward(self, obs_history, inference=False):
+    def forward(self, obs_history, depth_img_buffer=None, inference=False):
+        # depth image feature extraction
+        if self.depth_img_size and depth_img_buffer is not None:
+            B = depth_img_buffer.shape[0]
+            depth_img_hidden = self.cnn(depth_img_buffer).squeeze().view(B, -1)
+            depth_img_hidden = self.depth_shaper(depth_img_hidden)
+
         if self.diff == 1:
             obs_history = torch.diff(obs_history, dim=1)
         elif self.diff == 2:
@@ -294,16 +323,12 @@ class SensorSimulator(nn.Module):
                 mean_predictions = [head(hidden_infs) for head in self.sensor_mean_heads]  # 3.1 predict mean
                 mean_predictions = torch.cat(mean_predictions, dim=1)  # 注意顺序->state_estimation_type
 
-                if inference:  # TODO 要不要预测var？
-                    predictions = mean_predictions
-                else:
-                    log_var_predictions = [head(hidden_infs) for head in
-                                           self.sensor_log_var_heads]  # 3.2 predict logvar
-                    log_var_predictions = torch.cat(log_var_predictions, dim=1)
-                    log_var_predictions = torch.clip(log_var_predictions, max=0.5)  # 避免数值不稳定
+                log_var_predictions = [head(hidden_infs) for head in self.sensor_log_var_heads]  # 3.2 predict logvar
+                log_var_predictions = torch.cat(log_var_predictions, dim=1)
+                log_var_predictions = torch.clip(log_var_predictions, max=0.5)  # 避免数值不稳定
 
-                    # reparameterization
-                    predictions = self.reparameterize(mean=mean_predictions, logvar=log_var_predictions)
+                # reparameterization
+                predictions = self.reparameterize(mean=mean_predictions, logvar=log_var_predictions)
 
             else:
                 predictions = [head(hidden_infs) for head in self.sensor_heads]
@@ -312,6 +337,9 @@ class SensorSimulator(nn.Module):
             # sensor selector -> selector sensors, hadamard product
             predictions = self.layer_norm(predictions)
             predictions = sensor_gates * predictions
+
+        if self.depth_img_size and depth_img_buffer is not None:
+            predictions = torch.cat([predictions, depth_img_hidden], dim=1)
 
         return predictions
 

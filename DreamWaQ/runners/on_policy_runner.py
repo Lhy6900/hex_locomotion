@@ -365,6 +365,7 @@ class HexOnPolicyRunner(OnPolicyRunner):
     def __init__(self, env, cfg: RunnerCfg, log_dir, state_estimation_type, device="cpu"):
         super().__init__(env, cfg, log_dir, device)
 
+        from run import use_depth_img
         actor_critic_with_sensor_simulator = ActorCriticWithSensorSimulator(
             num_obs=self.env.num_obs,
             num_privileged_obs=self.env.num_privileged_obs,
@@ -374,6 +375,7 @@ class HexOnPolicyRunner(OnPolicyRunner):
             actor_hidden_dims=cfg.policy.actor_hidden_dims,
             critic_hidden_dims=cfg.policy.critic_hidden_dims,
             state_estimation_type=state_estimation_type,
+            use_depth_img=use_depth_img,
             init_noise_std=cfg.policy.init_noise_std
         ).to(self.device)
 
@@ -391,7 +393,8 @@ class HexOnPolicyRunner(OnPolicyRunner):
             [self.env.num_privileged_obs],
             [self.policy_cfg.num_history, self.env.num_obs],
             [self.env.num_actions],
-            actor_critic_with_sensor_simulator.num_states
+            actor_critic_with_sensor_simulator.num_states,
+            actor_critic_with_sensor_simulator.depth_img_sizes
         )
 
     def learn(self, num_learning_iterations):
@@ -429,6 +432,7 @@ class HexOnPolicyRunner(OnPolicyRunner):
                         obs_dict["privileged_obs"],
                         obs_dict["obs_history"],
                         obs_dict["state_estimation"],
+                        obs_dict["depth_img"],
                         self.cv
                     )
                     obs_dict, rewards, dones, infos = self.env.step(actions)
@@ -461,7 +465,12 @@ class HexOnPolicyRunner(OnPolicyRunner):
 
                 # Learning step
                 start = stop
-                self.alg.compute_returns(obs_dict["obs"], obs_dict["privileged_obs"], obs_dict["state_estimation"])
+                self.alg.compute_returns(
+                    obs_dict["obs"],
+                    obs_dict["privileged_obs"],
+                    obs_dict["state_estimation"],
+                    obs_dict["depth_img"]
+                )
 
             mean_value_loss, mean_surrogate_loss, mean_entropy_loss, mean_recons_loss, mean_est_loss, mean_kld_loss, mean_kl_div, moe_load_loss, sensor_simulator_loss_dict, actor_grad_norm, critic_grad_norm, sensor_simulator_norm = self.alg.update(
                 it)

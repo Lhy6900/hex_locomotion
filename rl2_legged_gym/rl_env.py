@@ -55,7 +55,12 @@ class ManagerBasedRLEnv:
         self.sim_params = gymapi.SimParams()
         gymutil.parse_sim_config(sim_cfg["sim"], self.sim_params)
         sim_device_type, self.sim_device_id = gymutil.parse_device_str(self.sim_data.device)
-        self.graphics_device_id = self.sim_device_id
+        if hasattr(self.sim_data, "safe_graphic_mode") and self.sim_data.safe_graphic_mode:
+            self.graphics_device_id = -1
+            self.sim_data.headless = True
+        else:
+            self.graphics_device_id = self.sim_device_id
+            print("[NOTICE] If the following process suddenly stopped, please turn on safe_graphic_mode.")
         self.sim = self.gym.create_sim(self.sim_device_id, self.graphics_device_id, gymapi.SIM_PHYSX, self.sim_params)
         mesh_type = self.sim_data.terrain.mesh_type
 
@@ -100,6 +105,8 @@ class ManagerBasedRLEnv:
         extra_gym_info["env_origins"] = self.env_origins
         extra_gym_info["height_sample"] = self.height_sample
         extra_gym_info["dof_props"] = prepare_props(self.dof_props_asset, self.sim_data.device)
+        extra_gym_info["viewer"] = self.viewer
+
         if hasattr(self, "terrain"):
             extra_gym_info["terrain"] = self.terrain
         self.robot_data = RobotData(self.sim_data, gym_tensor, gym_env, extra_gym_info, robot_data_terms)
@@ -374,12 +381,11 @@ class ManagerBasedRLEnv:
         """
         if self.sim_data.terrain.mesh_type in ["heightfield", "trimesh"]:
             self.custom_origins = True
-            self.env_origins = torch.zeros(self.sim_data.num_envs, 3, device=self.sim_data.device, requires_grad=False)
             # put robots at the origins defined by the terrain
             terrain_origins = torch.from_numpy(self.terrain.env_origins).to(self.sim_data.device).to(torch.float)
             terrain_levels = torch.from_numpy(self.terrain.terrain_levels).to(self.sim_data.device).to(torch.long)
             terrain_types = torch.from_numpy(self.terrain.terrain_types).to(self.sim_data.device).to(torch.long)
-            self.env_origins[:] = terrain_origins[terrain_levels, terrain_types]
+            self.env_origins = terrain_origins[terrain_levels, terrain_types]
         else:
             self.custom_origins = False
             self.env_origins = torch.zeros(self.sim_data.num_envs, 3, device=self.sim_data.device, requires_grad=False)

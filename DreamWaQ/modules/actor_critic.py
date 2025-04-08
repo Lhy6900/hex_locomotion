@@ -147,12 +147,14 @@ class Actor(nn.Module):
 
 class Critic(nn.Module):
     def __init__(
-            self, input_size, output_size, activation, hidden_dims=[512, 256, 128]
+            self, input_size, output_size, activation, hidden_dims=[512, 256, 128], depth_img_size=None,
+            critic_depth_output_size=None
     ):
         super().__init__()
         self.input_size = input_size
         self.output_size = output_size
         self.activation = activation
+        self.depth_img_size = depth_img_size
 
         module = [nn.Linear(self.input_size, hidden_dims[0]), self.activation]
         for i in range(len(hidden_dims) - 1):
@@ -161,8 +163,37 @@ class Critic(nn.Module):
         module.append(nn.Linear(hidden_dims[-1], self.output_size))
         self.net = nn.Sequential(*module)
 
-    def forward(self, inputs):  # input -> build-in name
-        return self.net(inputs)
+        if depth_img_size:
+            kernel_size = 5
+            padding = 1
+            stride = 1
+
+            w = int(((depth_img_size[1] + 2 * padding - 1 * (kernel_size - 1) - 1) / stride) + 1)
+            h = int(((depth_img_size[2] + 2 * padding - 1 * (kernel_size - 1) - 1) / stride) + 1)
+
+            self.cnn = nn.Conv2d(
+                in_channels=5,
+                out_channels=1,
+                kernel_size=(kernel_size, kernel_size),
+                stride=(stride, stride),
+                padding=(padding, padding)
+            )
+
+            self.depth_img_shaper = nn.Linear(
+                in_features=w * h,
+                out_features=critic_depth_output_size,
+            )
+
+    def forward(self, inputs, depth_img_buffer):
+        if self.depth_img_size:
+            B = depth_img_buffer.shape[0]
+            depth_hidden = self.cnn(depth_img_buffer).squeeze().view(B, -1)
+            depth_hidden = self.depth_img_shaper(depth_hidden)
+            hidden = torch.cat((inputs, depth_hidden), dim=1)
+
+            return self.net(hidden)
+        else:
+            return self.net(inputs)
 
 
 def get_activation(act_name):
@@ -207,10 +238,11 @@ def extract_from_tensor(all_states_tensor, states_to_estimate, index_dict):
 class ActorCriticWithSensorSimulator(ActorCritic):
     # Do not call the parent class’s constructor.
     def __init__(self, num_obs, num_privileged_obs, num_actions, num_history, activation, actor_hidden_dims,
-                 critic_hidden_dims, state_estimation_type, num_latent=16, init_noise_std=1.0):
+                 critic_hidden_dims, state_estimation_type, use_depth_img=False, num_latent=16, init_noise_std=1.0):
         super().__init__(num_obs, num_privileged_obs, num_latent)
 
-        self.state_estimation_flag = False
+        self.use_state_estimation = False
+        self.use_depth_img = use_depth_img
         self.activation = get_activation(activation)
         # variational inference
         self.std = nn.Parameter(init_noise_std * torch.ones(num_actions))
@@ -223,6 +255,8 @@ class ActorCriticWithSensorSimulator(ActorCritic):
         use_variational_inference = True
         self.use_vae = use_vae
         self.diff = 2
+        self.depth_img_size = [5, 32, 32]
+        self.critic_depth_output_size = 256
 
         if 'none' in state_estimation_type:
             state_estimation_type.remove('none')  # remove 'none'
@@ -245,7 +279,7 @@ class ActorCriticWithSensorSimulator(ActorCritic):
         self.supported_states = dict(sorted(self.supported_states.items(), key=lambda x: x[0]))
 
         if len(state_estimation_type) > 0:
-            self.state_estimation_flag = True
+            self.use_state_estimation = True
             # 处理状态估计
             assert all(state in self.supported_states for state in state_estimation_type)
             print(f"Estimation: {state_estimation_type}")
@@ -260,6 +294,7 @@ class ActorCriticWithSensorSimulator(ActorCritic):
                 state_estimation_dim_dict=self.state_estimation_dim_dict,
                 hidden_dims=sensor_simulator_hidden_dims,
                 num_latent=num_latent,
+                depth_img_size=self.depth_img_size if self.use_depth_img else None,
                 use_moe=use_moe,
                 use_transformer=use_transformer,
                 use_vae=use_vae,  # 类 dreamwaq
@@ -272,16 +307,20 @@ class ActorCriticWithSensorSimulator(ActorCritic):
             total_estimation_dim = 0
 
         self.actor = Actor(
-            input_size=num_obs + total_estimation_dim + (num_latent if use_vae else 0),
+            input_size=num_obs + total_estimation_dim + (num_latent if use_vae else 0) + (
+                sensor_simulator_hidden_dims if self.use_depth_img else 0),
             output_size=num_actions,
             activation=self.activation,
             hidden_dims=actor_hidden_dims,
         )
         self.critic = Critic(
-            # TODO
-            input_size=num_obs + num_privileged_obs + total_estimation_dim,
-            # input_size=num_obs + num_privileged_obs,
+            input_size=num_obs + \
+                       num_privileged_obs + \
+                       total_estimation_dim + \
+                       (self.critic_depth_output_size if self.use_depth_img else 0),
             output_size=1,
+            depth_img_size=self.depth_img_size if self.use_depth_img else None,
+            critic_depth_output_size=self.critic_depth_output_size if self.use_depth_img else None,
             activation=self.activation,
             hidden_dims=critic_hidden_dims,
         )
@@ -289,40 +328,41 @@ class ActorCriticWithSensorSimulator(ActorCritic):
     def forward(self):
         pass
 
-    def state_estimate(self, obs_history):
-        state_estimation = self.sensor_simulator(obs_history)
+    def state_estimate(self, obs_history, depth_img_buffer):
+        state_estimation = self.sensor_simulator(obs_history, depth_img_buffer)
         return state_estimation
 
-    def get_actor_output(self, obs, obs_history):
-        if self.state_estimation_flag:
-            state_estimation = self.state_estimate(obs_history=obs_history)
+    def get_actor_output(self, obs, obs_history, depth_img_buffer):
+        if self.use_state_estimation:
+            state_estimation = self.state_estimate(obs_history=obs_history, depth_img_buffer=depth_img_buffer)
             obs = torch.cat([obs, state_estimation], dim=1)  # sequence -> state_estimation_type
 
         action_mean = self.actor(obs)
         self.update_distribution(action_mean)
         return self.distribution.sample()
 
-    def get_critic_output(self, obs, privileged_obs, estimation_values):
-        # TODO
-        if self.state_estimation_flag:
-        # if False:
+    def get_critic_output(self, obs, privileged_obs, estimation_values, depth_img_buffer):
+        if self.use_state_estimation:
             obs = torch.cat([obs, privileged_obs, estimation_values], dim=1)
         else:
             obs = torch.cat([obs, privileged_obs], dim=1)
 
-        return self.critic(obs)
+        return self.critic(obs, depth_img_buffer)
 
     def act_inference(self, obs_dict):
         obs = obs_dict["obs"]
-        if self.state_estimation_flag:
+        if self.use_state_estimation:
             if self.use_vae:
-                # TODO 还是存在变分
                 latent_mu, est_mu = self.sensor_simulator.vae.inference(obs_dict["obs_history"])
                 latent = torch.cat([latent_mu, est_mu], dim=1)
                 obs = torch.cat([obs_dict["obs"], latent], dim=1)
             else:
-                # TODO false 存在变分 true不存在
-                state_estimation = self.sensor_simulator(obs_dict["obs_history"], inference=False)
+                state_estimation = self.sensor_simulator(
+                    obs_dict["obs_history"],
+                    obs_dict["depth_img"],
+                    inference=False
+                )
+
                 obs = torch.cat([obs, state_estimation], dim=1)  # sequence -> state_estimation_type
 
         action_mean = self.actor(obs)
@@ -331,3 +371,7 @@ class ActorCriticWithSensorSimulator(ActorCritic):
     @property
     def num_states(self):
         return sum(self.state_estimation_dim_dict.values())
+
+    @property
+    def depth_img_sizes(self):
+        return self.depth_img_size

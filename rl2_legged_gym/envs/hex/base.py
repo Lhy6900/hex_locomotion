@@ -13,6 +13,7 @@ from rl2_legged_gym.envs.hex import *
 from rl2_legged_gym.utils.terrain import Terrain
 from rl2_legged_gym.envs.base import *
 from rl2_legged_gym.envs.hex.reward import *
+from rl2_legged_gym.envs.vision import depth_vision, obs_depth_img
 
 
 class HexSimData(SimData):
@@ -95,7 +96,7 @@ class Reward:
     # constrains on gaits
     reward_gaits = RewardTerm(hex_reward.reward_3_3_synchronize, -1e-2)
     # reward_gaits = RewardTerm(hex_reward.reward_3_3, 0.5)
-    reward_pose = RewardTerm(hex_reward.reward_pose, 0.25, {"weight": [1.0, 0, 0]}) #
+    reward_pose = RewardTerm(hex_reward.reward_pose, 0.25, {"weight": [1.0, 0, 0]})  #
 
 
 # Actor Ovservations
@@ -106,6 +107,9 @@ dof_vel = ObservationTerm(basic_obs.dof_vel, noise=noise.uniform_noise(), scale=
 actions = ObservationTerm(basic_obs.action, scale=1.0)  # actor output 18
 cmd = ObservationTerm(basic_obs.command, scale=torch.tensor([1.0, 1.0, 1.0]))  # command 3
 obs_his = ObservationTerm(basic_obs.obs_history, scale=1.0, cfg={"num_his": 6, "num_obs": 63})  # history 3*3+18*3+3=66
+
+# Vision
+img = ObservationTerm(obs_depth_img)
 
 # State Estimation -> Ground Truth
 # base
@@ -134,9 +138,14 @@ class Observation:
     obs = ObservationGroup(ang_vel, proj_gravity, dof_pos, dof_vel, actions, cmd)
     obs_history = ObservationGroup(obs_his)
 
+    # state estimation
     from run import state_estimation_type
     state_values = [globals()[state] for state in state_estimation_type]
     state_estimation = ObservationGroup(*state_values)
+
+    # vision
+    depth_img = ObservationGroup(img)
+
     privileged_obs = ObservationGroup(
         privileged_com_displacement,
         privileged_lin_vel,
@@ -218,6 +227,7 @@ class Command:
 cfg = ManagerBasedRLEnvCfg()
 cfg.robot_data_terms.append(two_foot_contact)
 cfg.robot_data_terms.append(foot_contact_buffer)
+cfg.robot_data_terms.append(depth_vision)
 cfg.sim_data = HexSimData()
 cfg.reward = Reward()
 cfg.obs = Observation()

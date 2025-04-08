@@ -1,4 +1,3 @@
-# state_estimation_type = ["base_height", "base_lin_vel"]
 state_estimation_type = [
     # "none"
     "base_force",
@@ -13,6 +12,9 @@ state_estimation_type = [
     "foot_linear_velocity",
     "foot_position"
 ]
+
+use_depth_img = False
+
 import os
 from datetime import datetime
 from rl2_legged_gym.rl_env import ManagerBasedRLEnv, ManagerBasedRLEnvCfg
@@ -21,6 +23,7 @@ from rl2_legged_gym.utils.helpers import class_to_dict, update_class_from_dict, 
 from DreamWaQ.runners.on_policy_runner import OnPolicyRunner, HexOnPolicyRunner
 from visualization.play_helper import play_policy
 import torch
+
 
 def prepare_args(env_cfg: ManagerBasedRLEnvCfg, train_cfg):
     args = get_args()

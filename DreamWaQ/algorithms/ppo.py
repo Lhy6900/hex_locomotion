@@ -325,7 +325,8 @@ class HexPPO(PPO):
             privileged_obs_shape,
             obs_history_shape,
             action_shape,
-            estimation_values_shape
+            estimation_values_shape,
+            img_shape
     ):
         self.storage = HexRolloutStorage(
             num_envs,
@@ -335,6 +336,7 @@ class HexPPO(PPO):
             obs_history_shape,
             action_shape,
             estimation_values_shape,
+            img_shape,
             self.device,
         )
 
@@ -344,11 +346,22 @@ class HexPPO(PPO):
     def train_mode(self):
         self.actor_critic.train()
 
-    def act(self, obs, priviledged_obs, obs_history, estimation_values, cv):
+    def act(self, obs, priviledged_obs, obs_history, estimation_values, depth_img, cv):
         # Compute the actions and values
-        self.transition.actions = self.actor_critic.get_actor_output(obs, obs_history).detach()
+        self.transition.actions = self.actor_critic.get_actor_output(
+            obs,
+            obs_history,
+            depth_img
+        ).detach()
+
+        self.transition.values = self.actor_critic.get_critic_output(
+            obs,
+            priviledged_obs,
+            estimation_values,
+            depth_img
+        ).detach()
+
         self.transition.actions_log_prob = self.actor_critic.get_actions_log_prob(self.transition.actions).detach()
-        self.transition.values = self.actor_critic.get_critic_output(obs, priviledged_obs, estimation_values).detach()
         self.transition.action_mean = self.actor_critic.action_mean.detach()
         self.transition.action_sigma = self.actor_critic.action_std.detach()
         # need to record obs, privileged_obs, base_vel before env.step()
@@ -357,7 +370,9 @@ class HexPPO(PPO):
         self.transition.privileged_observations = priviledged_obs.detach()
         self.transition.obs_histories = obs_history.detach()
         self.transition.estimation_values = estimation_values.detach()
+        self.transition.depth_img = depth_img.detach()
         self.transition.cv = cv
+
         return self.transition.actions
 
     def compute_returns(
@@ -365,11 +380,13 @@ class HexPPO(PPO):
             last_critic_obs,
             last_critic_privileged_obs,
             state_estimation_values,
+            depth_img,
     ):
         last_values = self.actor_critic.get_critic_output(
             last_critic_obs,
             last_critic_privileged_obs,
             state_estimation_values,
+            depth_img
         ).detach()
         self.storage.compute_returns(
             last_values, self.cfg.algorithm.gamma, self.cfg.algorithm.lam
@@ -409,11 +426,12 @@ class HexPPO(PPO):
                 dones_batch,
                 next_obs_batch,
                 cv,
-                estimation_values_batch
+                estimation_values_batch,
+                depth_img_batch
         ) in generator:
 
             self.actor_critic.get_actor_output(
-                obs_batch, obs_history_batch
+                obs_batch, obs_history_batch, depth_img_batch
             )
             actions_log_prob_batch = (
                 self.actor_critic.get_actions_log_prob(
@@ -424,6 +442,7 @@ class HexPPO(PPO):
                 obs_batch,
                 privileged_obs_batch,
                 estimation_values_batch,
+                depth_img_batch
             )
             mu_batch = self.actor_critic.action_mean
             sigma_batch = self.actor_critic.action_std
@@ -474,7 +493,7 @@ class HexPPO(PPO):
             )
 
             # state estimation part
-            if self.actor_critic.state_estimation_flag:
+            if self.actor_critic.use_state_estimation:
                 sensor_simulator_loss_dict = self.actor_critic.sensor_simulator.loss_fn(
                     obs_history=obs_history_batch,
                     next_obs=next_obs_batch,

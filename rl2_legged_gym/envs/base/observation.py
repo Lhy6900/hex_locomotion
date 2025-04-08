@@ -3,6 +3,7 @@ import numpy as np
 from rl2_legged_gym.data import SimData, RobotData
 from rl2_legged_gym.utils import init_height_point, get_height
 
+
 class basic_obs:
     def base_ang_vel(sim_data: SimData, robot_data: RobotData, cfg: dict):
         return robot_data.base_ang_vel

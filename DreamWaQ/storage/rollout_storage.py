@@ -248,6 +248,7 @@ class HexRolloutStorage:
             self.values = None
             self.env_bins = None
             self.estimation_values = None
+            self.depth_img_buffer = None
             self.cv = None
 
         def clear(self):
@@ -262,6 +263,7 @@ class HexRolloutStorage:
             obs_history_shape,
             actions_shape,
             estimation_values_shape,
+            img_shape,
             device="cpu",
     ):
         self.device = device
@@ -324,6 +326,17 @@ class HexRolloutStorage:
         # For SensorSimulator
         self.estimation_values = torch.zeros(num_transitions_per_env, num_envs, estimation_values_shape,
                                              device=self.device)
+
+        # For img buffer
+        self.depth_img_buffer = torch.zeros(
+            num_transitions_per_env,
+            num_envs,
+            img_shape[0],
+            img_shape[1],
+            img_shape[2],
+            device=self.device
+        )
+
         self.num_transitions_per_env = num_transitions_per_env
         self.num_envs = num_envs
 
@@ -345,10 +358,10 @@ class HexRolloutStorage:
         self.env_bins[self.step] = 1
         self.cv = transition.cv
         self.estimation_values[self.step].copy_(transition.estimation_values)
+        self.depth_img_buffer[self.step].copy_(transition.depth_img)
         self.mu[self.step].copy_(transition.action_mean)
         self.sigma[self.step].copy_(transition.action_sigma)
         self.step += 1
-
 
     def clear(self):
         self.step = 0
@@ -410,6 +423,7 @@ class HexRolloutStorage:
         old_sigma = self.sigma.flatten(0, 1)
         old_env_bins = self.env_bins.flatten(0, 1)
         estimation_values = self.estimation_values.flatten(0, 1)
+        depth_img_buffer = self.depth_img_buffer.flatten(0, 1)
         dones = self.dones.flatten(0, 1)
         cv = self.cv
 
@@ -432,6 +446,7 @@ class HexRolloutStorage:
                 old_sigma_batch = old_sigma[batch_idx]
                 env_bins_batch = old_env_bins[batch_idx]
                 estimation_values_batch = estimation_values[batch_idx]
+                depth_img_batch = depth_img_buffer[batch_idx]
                 dones_batch = dones[batch_idx]
                 yield obs_batch, critic_observations_batch, privileged_obs_batch, obs_history_batch, actions_batch, target_values_batch, advantages_batch, old_mu_batch, old_sigma_batch, returns_batch, \
-                    old_actions_log_prob_batch, env_bins_batch, dones_batch, next_obs_batch, cv, estimation_values_batch
+                    old_actions_log_prob_batch, env_bins_batch, dones_batch, next_obs_batch, cv, estimation_values_batch, depth_img_batch
