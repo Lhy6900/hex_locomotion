@@ -196,6 +196,9 @@ class SensorSimulator(nn.Module):
         self.use_transformer = use_transformer
         self.use_variational_inference = use_variational_inference
 
+        # uncertainty loss
+        self.w_uncertainty_loss = nn.Parameter(torch.ones(len(state_estimation_dim_dict), 1), requires_grad=True)
+
         # moe loss buffer
         self.moe_loss = 0
         self.diff = diff
@@ -351,19 +354,34 @@ class SensorSimulator(nn.Module):
             est_loss = self.criterion(estimations, ground_truth)
 
             # calculate loss of each tasks
+            idx = 0
             sum_dim = 0
             mtl_loss_dict = {}
+            mtl_uncertainty_weight_dict = {}
+            loss_list = []
+
             for k, v in self.state_estimation_dim_dict.items():
-                mtl_loss_dict[k] = est_loss[:, sum_dim:sum_dim + v].mean().item()
+                mtl_loss_dict[k] = est_loss[:, sum_dim:sum_dim + v].sum(dim=1).mean().item()
+
+                loss_list.append(
+                    0.5 * 1 / (self.w_uncertainty_loss[idx] ** 2) * est_loss[:, sum_dim:sum_dim + v] + \
+                    torch.log(1e-6 + self.w_uncertainty_loss[idx] ** 2) / v
+                )
+
+                mtl_uncertainty_weight_dict[k] = self.w_uncertainty_loss[idx].item()
                 sum_dim += v
+                idx += 1
+
+            uncertainty_est_loss = torch.cat(loss_list, dim=1)
 
             loss_dict = {
-                "loss": est_loss,
+                "loss": uncertainty_est_loss,
                 "moe_load_loss": self.moe_loss,
                 "recons_loss": torch.zeros_like(est_loss),
                 "est_loss": est_loss,
                 "kld_loss": torch.zeros_like(est_loss),
-                "mtl_loss": mtl_loss_dict
+                "mtl_loss": mtl_loss_dict,
+                "w_uncertainty_loss": mtl_uncertainty_weight_dict,
             }
 
         return loss_dict

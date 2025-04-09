@@ -405,7 +405,8 @@ class HexPPO(PPO):
         actor_grad_norm = 0
         critic_grad_norm = 0
         sensor_simulator_norm = 0
-
+        w_uncertainty_loss = {}
+        mtl_loss_dict = {}
         generator = self.storage.mini_batch_generator(
             self.cfg.algorithm.num_mini_batches,
             self.cfg.algorithm.num_learning_epochs,
@@ -527,6 +528,20 @@ class HexPPO(PPO):
                 mean_est_loss += est_loss.item()
                 mean_kld_loss += kld_loss.item()
 
+                # update uncertainty loss
+                for k, v in sensor_simulator_loss_dict["w_uncertainty_loss"].items():
+                    if k not in w_uncertainty_loss.keys():
+                        w_uncertainty_loss[k] = v
+                    else:
+                        w_uncertainty_loss[k] += v
+
+                # update mtl_loss_dict
+                for k, v in sensor_simulator_loss_dict["mtl_loss"].items():
+                    if k not in mtl_loss_dict.keys():
+                        mtl_loss_dict[k] = v
+                    else:
+                        mtl_loss_dict[k] += v
+
             # Gradient step
             self.optimizer.zero_grad()
             loss.backward()
@@ -553,6 +568,15 @@ class HexPPO(PPO):
         )
 
         mean_kl_div /= num_updates
+
+        for k, _ in w_uncertainty_loss.items():
+            w_uncertainty_loss[k] /= num_updates
+
+        for k, _ in mtl_loss_dict.items():
+            mtl_loss_dict[k] /= num_updates
+
+        sensor_simulator_loss_dict["mtl_loss"] = mtl_loss_dict
+
         self.storage.clear()
 
         return (
@@ -567,5 +591,6 @@ class HexPPO(PPO):
             sensor_simulator_loss_dict,
             actor_grad_norm,
             critic_grad_norm,
-            sensor_simulator_norm
+            sensor_simulator_norm,
+            w_uncertainty_loss
         )

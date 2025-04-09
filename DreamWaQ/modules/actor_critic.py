@@ -168,26 +168,38 @@ class Critic(nn.Module):
             padding = 1
             stride = 1
 
-            w = int(((depth_img_size[1] + 2 * padding - 1 * (kernel_size - 1) - 1) / stride) + 1)
-            h = int(((depth_img_size[2] + 2 * padding - 1 * (kernel_size - 1) - 1) / stride) + 1)
-
-            self.cnn = nn.Conv2d(
+            self.cnn1 = nn.Conv2d(
                 in_channels=5,
+                out_channels=3,
+                kernel_size=(kernel_size, kernel_size),
+                stride=(stride, stride),
+                padding=(padding, padding)
+            )
+
+            w1 = int(((depth_img_size[1] + 2 * padding - 1 * (kernel_size - 1) - 1) / stride) + 1)
+            h1 = int(((depth_img_size[2] + 2 * padding - 1 * (kernel_size - 1) - 1) / stride) + 1)
+
+            self.cnn2 = nn.Conv2d(
+                in_channels=3,
                 out_channels=1,
                 kernel_size=(kernel_size, kernel_size),
                 stride=(stride, stride),
                 padding=(padding, padding)
             )
 
+            w2 = int(((w1 + 2 * padding - 1 * (kernel_size - 1) - 1) / stride) + 1)
+            h2 = int(((h1 + 2 * padding - 1 * (kernel_size - 1) - 1) / stride) + 1)
+
             self.depth_img_shaper = nn.Linear(
-                in_features=w * h,
+                in_features=w2 * h2,
                 out_features=critic_depth_output_size,
             )
 
     def forward(self, inputs, depth_img_buffer):
         if self.depth_img_size:
             B = depth_img_buffer.shape[0]
-            depth_hidden = self.cnn(depth_img_buffer).squeeze().view(B, -1)
+            depth_hidden = self.cnn1(depth_img_buffer)
+            depth_hidden = self.cnn2(depth_hidden).squeeze().view(B, -1)
             depth_hidden = self.depth_img_shaper(depth_hidden)
             hidden = torch.cat((inputs, depth_hidden), dim=1)
 

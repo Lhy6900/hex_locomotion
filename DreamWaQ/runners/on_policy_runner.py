@@ -472,7 +472,7 @@ class HexOnPolicyRunner(OnPolicyRunner):
                     obs_dict["depth_img"]
                 )
 
-            mean_value_loss, mean_surrogate_loss, mean_entropy_loss, mean_recons_loss, mean_est_loss, mean_kld_loss, mean_kl_div, moe_load_loss, sensor_simulator_loss_dict, actor_grad_norm, critic_grad_norm, sensor_simulator_norm = self.alg.update(
+            mean_value_loss, mean_surrogate_loss, mean_entropy_loss, mean_recons_loss, mean_est_loss, mean_kld_loss, mean_kl_div, moe_load_loss, sensor_simulator_loss_dict, actor_grad_norm, critic_grad_norm, sensor_simulator_norm, w_uncertainty_loss = self.alg.update(
                 it)
             stop = time.time()
             learn_time = stop - start
@@ -530,6 +530,10 @@ class HexOnPolicyRunner(OnPolicyRunner):
         if "mtl_loss" in locs["sensor_simulator_loss_dict"].keys():
             for k, v in locs["sensor_simulator_loss_dict"]["mtl_loss"].items():
                 self.writer.add_scalar(f'MTL_Loss/{k}', v, locs['it'])
+
+        for k, v in locs["w_uncertainty_loss"].items():
+            self.writer.add_scalar(f'w_uncertainty_loss/{k}', v, locs['it'])
+
         self.writer.add_scalar('Loss/value_function', locs['mean_value_loss'], locs['it'])
         self.writer.add_scalar('Loss/Reconstruction', locs['mean_recons_loss'], locs['it'])
         self.writer.add_scalar('Loss/Estimation', locs['mean_est_loss'], locs['it'])

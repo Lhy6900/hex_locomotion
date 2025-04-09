@@ -13,7 +13,7 @@ state_estimation_type = [
     "foot_position"
 ]
 
-use_depth_img = False
+use_depth_img = True
 
 import os
 from datetime import datetime
@@ -55,13 +55,20 @@ def play(args, path, env_cfg: ManagerBasedRLEnvCfg, train_cfg):
     env_cfg.sim_data.headless = False
     env = ManagerBasedRLEnv(env_cfg)
 
-    runner = HexOnPolicyRunner(env, train_cfg, None, device=args.rl_device,
-                               state_estimation_type=state_estimation_type)  # TODO 待修改
+    runner = HexOnPolicyRunner(
+        env,
+        train_cfg,
+        None,
+        device=args.rl_device,
+        state_estimation_type=state_estimation_type
+    )  # TODO 待修改
     policy = runner.policy
 
     if path is not None:
         policy.load_state_dict(torch.load(path)['model_state_dict'], strict=False)
-    play_policy(policy, env, video_path=os.path.join(os.path.dirname(os.path.realpath(path)), "video"))
+
+    # play_policy(policy, env, video_path=os.path.join(os.path.dirname(os.path.realpath(path)), "video"))
+    play_policy(policy, env)
 
 
 if __name__ == '__main__':
@@ -71,7 +78,7 @@ if __name__ == '__main__':
 
     train_cfg = HexRunnerCfg()
     env_cfg: ManagerBasedRLEnvCfg = hex_cfg
-    path = "logs/debug/Mar26_08-57-12_HexMini/model_100.pt"
+    path = "logs/compare_visual_w_un/Apr08_16-05-03_HexMini/model_17000.pt"
     # change up lines for your own env
 
     args, env_cfg, train_cfg = prepare_args(env_cfg, train_cfg)

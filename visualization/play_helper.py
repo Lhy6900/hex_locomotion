@@ -14,25 +14,32 @@ def play_policy(policy, env, video_path=None, robot_index=10, joint_index=2):
     if video_path != None:
         env.record(video_path, f"play_{cmd_list}.mp4", env.max_episode_length)
     with torch.inference_mode():
-        for i in range(2 * int(env.max_episode_length)):
-            obs_dict["obs"][0][21:24] = torch.tensor(cmd_list)
+        while True:
+            for i in range(16):
+                obs_dict["obs"][i][21:24] = torch.tensor(cmd_list)
+            # obs_dict["obs"][:][21:24] = torch.tensor(cmd_list)
             actions = policy.act_inference(obs_dict)
             obs_dict, rewards, dones, infos = env.step(actions.detach())
 
-            if i < stop_state_log:
-                logger.log_states(
-                    {
-                        'dof_pos': env.robot_data.dof_pos[robot_index].cpu().numpy(),
-                        'dof_vel': env.robot_data.dof_vel[robot_index].cpu().numpy(),
-                        'dof_torque': env.robot_data.torque[robot_index].cpu().numpy(),
-                        'command': env.robot_data.command[robot_index].cpu().numpy(),
-                        'base_lin_vel': env.robot_data.base_lin_vel[robot_index].cpu().numpy(),
-                        'gravity_vec': env.robot_data.projected_gravity[robot_index].cpu().numpy(),
-                        'base_ang_vel': env.robot_data.base_ang_vel[robot_index].cpu().numpy(),
-                        'action': actions[robot_index].cpu().numpy(),
-                    }
-                )
-
-            elif i == stop_state_log:
-                logger.plot_states()
-                print("plotting states")
+        # for i in range(2 * int(env.max_episode_length)):
+        #     obs_dict["obs"][0][21:24] = torch.tensor(cmd_list)
+        #     actions = policy.act_inference(obs_dict)
+        #     obs_dict, rewards, dones, infos = env.step(actions.detach())
+        #
+        #     if i < stop_state_log:
+        #         logger.log_states(
+        #             {
+        #                 'dof_pos': env.robot_data.dof_pos[robot_index].cpu().numpy(),
+        #                 'dof_vel': env.robot_data.dof_vel[robot_index].cpu().numpy(),
+        #                 'dof_torque': env.robot_data.torque[robot_index].cpu().numpy(),
+        #                 'command': env.robot_data.command[robot_index].cpu().numpy(),
+        #                 'base_lin_vel': env.robot_data.base_lin_vel[robot_index].cpu().numpy(),
+        #                 'gravity_vec': env.robot_data.projected_gravity[robot_index].cpu().numpy(),
+        #                 'base_ang_vel': env.robot_data.base_ang_vel[robot_index].cpu().numpy(),
+        #                 'action': actions[robot_index].cpu().numpy(),
+        #             }
+        #         )
+        #
+        #     elif i == stop_state_log:
+        #         logger.plot_states()
+        #         print("plotting states")
