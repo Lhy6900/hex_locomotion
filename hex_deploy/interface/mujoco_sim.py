@@ -143,8 +143,10 @@ class Hex:
         depth_image = self.renderer.render()
         depth_image = np.clip(depth_image, self.near_clip, self.far_clip)
         depth_image = (depth_image - self.near_clip) / (self.far_clip - self.near_clip) - 0.5
-        self._depth_img_buffer = np.concatenate([self._depth_img_buffer[1:], np.expand_dims(depth_image, axis=0)],
-                                                axis=0)
+        self._depth_img_buffer = np.concatenate([
+            self._depth_img_buffer[1:],
+            np.expand_dims(depth_image, axis=0)
+        ], axis=0)
 
         return self._depth_img_buffer
 
