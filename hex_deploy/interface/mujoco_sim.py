@@ -23,6 +23,9 @@ class Hex:
         self.model.opt.timestep = self.cfg.mujoco_dt
         self.data = mujoco.MjData(self.model)
         self.viewer = mujoco.viewer.launch_passive(self.model, self.data)
+        self.viewer.cam.lookat[0] = 0
+        self.viewer.cam.lookat[1] = 15
+        self.viewer.cam.lookat[2] = 0.5
 
         # depth_img
         img_size = [32, 32]
@@ -87,8 +90,8 @@ class Hex:
         self.logger.log('cmd', self.gamepad_cmd)
 
     def reset(self):
-        self.data.qpos[0:3] = np.array([-2, 0, 0.10])  # 起始的x-y-z
-        self.data.qpos[3:7] = np.array([1, 0, 0, 0])
+        # self.data.qpos[0:3] = np.array([0, 0, 0.10])  # 起始的x-y-z
+        # self.data.qpos[3:7] = np.array([1, 0, 0, 0])
         self.data.qpos[7:] = self.init_pos  # 蹲着的关节位置
         self.data.qvel[:] = np.zeros(24)
         for i in range(100):

@@ -9,6 +9,7 @@ class Config:
     model_path = "./models/visual/Apr12_14-29-26_HexMini/model_20000.pt"
     # model_path = "./models/visual_pay_load/Apr12_14-28-59_HexMini/model_20000.pt"
 
+    use_depth_img = True
     # please make sure that: policy dt = mujoco_dt * mujoco_decimation,
     mujoco_dt = 0.005
     mujoco_decimation = 4

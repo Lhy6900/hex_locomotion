@@ -38,7 +38,7 @@ class HexController(BaseController):
                 "foot_linear_velocity",
                 "foot_position"
             ],
-            use_depth_img=True,
+            use_depth_img=cfg.use_depth_img,
         )
 
         loaded_dict = torch.load(self.cfg.model_path, map_location='mps')
