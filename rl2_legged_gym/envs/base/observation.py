@@ -54,6 +54,9 @@ class basic_obs:
     def restitution(sim_data: SimData, robot_data: RobotData, cfg: dict):
         return robot_data.restitution
 
+    def motor_coulomb_friction(sim_data: SimData, robot_data: RobotData, cfg: dict):
+        return robot_data.motor_coulomb_friction
+
     def obs_history(sim_data: SimData, robot_data: RobotData, cfg: dict):
         num_his = cfg.get("num_his", 1)
         num_obs = cfg.get("num_obs")

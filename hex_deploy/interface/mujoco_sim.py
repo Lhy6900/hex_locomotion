@@ -1,16 +1,18 @@
 import time
 
+import cv2
 import numpy as np
 import mujoco
-import mujoco_viewer
+from matplotlib import pyplot as plt
 from scipy.spatial.transform import Rotation as R
 from utils.logger import SimpleLogger
 from config.hex_config import Config
 import mujoco.viewer
+
+
 class Hex:
     def __init__(self, cfg: Config) -> None:
         self.cfg = cfg
-        self.dt = self.cfg.dt
         # 蹲着的位置
         self.init_pos = self.cfg.sim.init_pos
         # 初始的Kp & Kd
@@ -18,9 +20,18 @@ class Hex:
         self.kd = self.cfg.sim.init_kd
         # 初始化mujoco
         self.model = mujoco.MjModel.from_xml_path(self.cfg.sim.xml_path)
+        self.model.opt.timestep = self.cfg.mujoco_dt
         self.data = mujoco.MjData(self.model)
-        self.viewer = mujoco_viewer.MujocoViewer(self.model, self.data)
-        # TODO self.model.opt.timestep = self.dt / self.cfg.decimation
+        self.viewer = mujoco.viewer.launch_passive(self.model, self.data)
+
+        # depth_img
+        img_size = [32, 32]
+        self.renderer = mujoco.Renderer(self.model, height=img_size[0], width=img_size[1])
+        self.renderer.enable_depth_rendering()
+        self.camera_id = self.model.camera('depth_camera').id
+        self.near_clip = 0.2
+        self.far_clip = 3.
+        self.depth_img_buffer_len = 5
 
         # init buffers
         self.gamepad_cmd = np.zeros(3)
@@ -32,23 +43,26 @@ class Hex:
         self._base_ang_vel = np.zeros(3)
         self._base_lin_vel = np.zeros(3)
         self._base_quat = np.zeros(4)
+        self._depth_img_buffer = np.zeros([self.depth_img_buffer_len, img_size[0], img_size[1]])
         self._last_step_time = time.time()
 
         self.num_lag = self.cfg.sim.send_recv_lag
         self.lag_buffer = [np.array(self.init_pos) for _ in range(self.num_lag)]
 
-        self.decimation = self.cfg.decimation
         self.gravity_vec = np.array([0, 0, 1])
         self.logger = SimpleLogger()
         self.reset()  # 初始化
 
     def step(self):
-        for i in range(self.decimation):
-            if self.viewer.is_alive:
-                self.data.ctrl[:] = self.compute_torque()
-                mujoco.mj_step(self.model, self.data)
-                self.viewer.render()
-                self.log()
+        for _ in range(self.cfg.mujoco_decimation):
+            self.data.ctrl[:] = self.compute_torque()
+            mujoco.mj_step(self.model, self.data)
+            self.renderer.update_scene(self.data, camera=self.camera_id)
+            if self.viewer.is_running():
+                with self.viewer.lock():
+                    self.viewer.opt.flags[mujoco.mjtVisFlag.mjVIS_CONTACTPOINT] = int(self.data.time % 2)
+            self.viewer.sync()
+            self.log()
 
     def set_motor_command(self, kp, kd, command):
         self.kp = kp
@@ -73,8 +87,8 @@ class Hex:
         self.logger.log('cmd', self.gamepad_cmd)
 
     def reset(self):
-        self.data.qpos[0:3] = np.array([0, 0, 0.10])  # 起始的x-y-z
-        self.data.qpos[3:7] = np.array([0.7, 0, 0, -0.7])
+        self.data.qpos[0:3] = np.array([-2, 0, 0.10])  # 起始的x-y-z
+        self.data.qpos[3:7] = np.array([1, 0, 0, 0])
         self.data.qpos[7:] = self.init_pos  # 蹲着的关节位置
         self.data.qvel[:] = np.zeros(24)
         for i in range(100):
@@ -120,6 +134,16 @@ class Hex:
         rot_mat = R.from_quat(self.base_quat).as_matrix()
         self._base_proj_vec = np.matmul(rot_mat.T, np.array([0, 0, -1]))
         return self._base_proj_vec.copy()
+
+    @property
+    def depth_img(self):
+        depth_image = self.renderer.render()
+        depth_image = np.clip(depth_image, self.near_clip, self.far_clip)
+        depth_image = (depth_image - self.near_clip) / (self.far_clip - self.near_clip) - 0.5
+        self._depth_img_buffer = np.concatenate([self._depth_img_buffer[1:], np.expand_dims(depth_image, axis=0)],
+                                                axis=0)
+
+        return self._depth_img_buffer
 
     def stop(self):
         self.set_motor_command(0, 0, np.zeros(18))

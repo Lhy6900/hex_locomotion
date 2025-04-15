@@ -295,6 +295,6 @@ def hex_visualize_all(path, exp_name):
 if __name__ == '__main__':
     # hex_visualize_all(path="/Users/yangxuekang/PycharmProjects/rl2_legged_gym/deploy/data/2025-04-03-13-26-06.npz", exp_name="model_20000_map_state_true_and_estimation_old_3_3_no_pos")
     # hex_visualize_all(path="/Users/yangxuekang/PycharmProjects/rl2_legged_gym/deploy/data/2025-04-03-13-26-06.npz", exp_name="2025-04-03-13-26-06 model_20000_map_state_true_and_estimation_old_3_3_no_pos")
-    hex_visualize_all(path="/Users/yangxuekang/PycharmProjects/rl2_legged_gym/deploy/data/2025-04-03-13-33-52.npz", exp_name="2025-04-03-13-33-52 model_20000_map_state_true_and_estimation_old_3_3_no_pos")
+    hex_visualize_all(path="/hex_deploy/data/2025-04-03-13-33-52.npz", exp_name="2025-04-03-13-33-52 model_20000_map_state_true_and_estimation_old_3_3_no_pos")
     # visualize_all("/Users/yangxuekang/PycharmProjects/rl2_legged_gym/deploy/data/nianqiankp20kd0.75.npz")
     # plot_action("/Users/yangxuekang/PycharmProjects/rl2_legged_gym/deploy/data/kp20_kd0.75.npz")

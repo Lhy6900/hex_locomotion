@@ -5,15 +5,13 @@
 """
 
 import pygame
-import time
-import warnings
-
-from numpy.f2py.auxfuncs import throw_error
 
 
 class GamepadPygame:
-    def __init__(self, cfg=None) -> None:
+    def __init__(self, cfg=None, shared_state=None) -> None:
         self.cfg = cfg
+        self.shared_state = shared_state  # 新增，进程通信
+
         self._vel_x = 0.
         self._vel_y = 0.
         self._vel_yaw = 0.
@@ -45,18 +43,21 @@ class GamepadPygame:
             raise Exception('No gamepad connected! commands are set to fixed command!')
 
     def update(self):
-        if not self.connected:
-            return
-
-        # Ensure event handling happens in the main thread
         pygame.event.pump()
-
-        # Process events
         for event in pygame.event.get():
             if event.type == pygame.JOYBUTTONDOWN or event.type == pygame.JOYBUTTONUP:
                 self._handle_button(event)
             elif event.type == pygame.JOYAXISMOTION:
                 self._handle_axis(event)
+
+            if self.shared_state is not None:
+                self.shared_state['vel_x'] = self._vel_x
+                self.shared_state['vel_y'] = self._vel_y
+                self.shared_state['vel_yaw'] = self._vel_yaw
+                self.shared_state['a_pressed'] = self._a_pressed
+                self.shared_state['b_pressed'] = self._b_pressed
+                self.shared_state['x_pressed'] = self._x_pressed
+                self.shared_state['y_pressed'] = self._y_pressed
 
     def _handle_button(self, event):
         # Handle button presses/release
@@ -72,42 +73,38 @@ class GamepadPygame:
     def _handle_axis(self, event):
         # Handle axis movements (joystick axes)
         if event.axis == 0:  # Left joystick X axis
-            self._vel_y =  -1 * event.value * self._vel_y_max
+            self._vel_y = -1 * event.value * self._vel_y_max
         elif event.axis == 1:  # Left joystick Y axis
             self._vel_x = -1 * event.value * self._vel_x_max
         elif event.axis == 2:  # Right joystick X axis
-            self._vel_yaw = -1 *  event.value * self._vel_yaw_max
+            self._vel_yaw = -1 * event.value * self._vel_yaw_max
 
     def disable(self):
         self.enable = False
 
-    @property
-    def vel_x(self):
-        return self._vel_x
+    def run_process(self):
+        while self.enable:
+            self.update()
+
+
+def gamepad_worker(shared_state):
+    gamepad = GamepadPygame(shared_state=shared_state)
+    gamepad.run_process()
+
+
+class GamepadProxy:
+    def __init__(self, shared_state):
+        self._state = shared_state
+
+    def __getattr__(self, item):
+        return self._state.get(item, 0 if 'vel' in item else False)
+
+    def __setattr__(self, key, value):
+        if key == '_state':
+            super().__setattr__(key, value)
+        else:
+            self._state[key] = value
 
     @property
-    def vel_y(self):
-        return self._vel_y
-
-    @property
-    def vel_yaw(self):
-        return self._vel_yaw
-
-    @property
-    def a_pressed(self):
-        return self._a_pressed
-
-    @property
-    def b_pressed(self):
-        return self._b_pressed
-
-
-if __name__ == '__main__':
-    joy = Gamepad()
-
-    # Main loop
-    while True:
-        joy.update()
-        if joy.connected:
-            print(joy.vel_x, joy.vel_y, joy.vel_yaw, joy.a_pressed, joy.b_pressed)
-        time.sleep(0.01)
+    def connected(self):
+        return True  # manager.dict 默认可用

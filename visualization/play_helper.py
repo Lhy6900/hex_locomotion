@@ -10,13 +10,15 @@ def play_policy(policy, env, video_path=None, robot_index=10, joint_index=2):
     stop_state_log = 1000  # number of steps before plotting states
 
     obs_dict = env.get_observations()  # TODO: check, is this correct on the first step?
-    cmd_list = [1, 0, 0]
+    cmd_list = [1.0, 0, 0]
     if video_path != None:
         env.record(video_path, f"play_{cmd_list}.mp4", env.max_episode_length)
     with torch.inference_mode():
         while True:
-            for i in range(16):
+            for i in range(64):
+                # fake_img = torch.ones_like(obs_dict["depth_img"]) * -0.5
                 obs_dict["obs"][i][21:24] = torch.tensor(cmd_list)
+                # obs_dict["depth_img"] = fake_img
             # obs_dict["obs"][:][21:24] = torch.tensor(cmd_list)
             actions = policy.act_inference(obs_dict)
             obs_dict, rewards, dones, infos = env.step(actions.detach())

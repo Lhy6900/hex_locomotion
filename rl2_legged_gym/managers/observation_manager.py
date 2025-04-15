@@ -116,6 +116,8 @@ class ObservationManager:
             if "force" in term.func.__name__ or "height" in term.func.__name__ or "velocity" in term.func.__name__ or "position" in term.func.__name__:
                 # 我只想改estimation的部分
                 this_obs = this_obs.view(this_obs.shape[0], -1)
+            if "base_mass" in term.func.__name__:
+                this_obs = this_obs.unsqueeze(1)
             obs[term.func.__name__] = this_obs
 
         obs = dict(sorted(obs.items(), key=lambda x: x[0]))  # 保证顺序，dict原本不保证顺序

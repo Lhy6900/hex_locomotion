@@ -196,7 +196,7 @@ class SensorSimulator(nn.Module):
         self.use_transformer = use_transformer
         self.use_variational_inference = use_variational_inference
 
-        # uncertainty loss
+        # uncertainty loss -> log_vars
         self.w_uncertainty_loss = nn.Parameter(torch.ones(len(state_estimation_dim_dict), 1), requires_grad=True)
 
         # moe loss buffer
@@ -243,7 +243,7 @@ class SensorSimulator(nn.Module):
                     expert_hidden_size=64,
                     expert_output_size=self.hidden_dims * self.num_history,
                     noisy_gating=True,
-                    k=2
+                    k=1
                 )
 
             # 3. separate_dnn -> only different regression heads
@@ -267,33 +267,47 @@ class SensorSimulator(nn.Module):
         self.layer_norm = nn.LayerNorm(sum(self.state_estimation_dim_dict.values()))
 
         if depth_img_size:
-            kernel_size = 5
-            padding = 1
-            stride = 1
+            # 3 1 1 -> shape will not change
+            cnn_kernel_size = 3
+            cnn_padding = 1
+            cnn_stride = 1
+
+            pooling_kernel_size = 4
+            pooling_padding = 0
+            pooling_stride = 4
 
             self.cnn = nn.Conv2d(
-                in_channels=kernel_size,
+                in_channels=depth_img_size[0],  # depth_img_buffer length
                 out_channels=1,
-                kernel_size=(kernel_size, kernel_size),
-                stride=(stride, stride),
-                padding=(padding, padding)
+                kernel_size=(cnn_kernel_size, cnn_kernel_size),
+                stride=(cnn_stride, cnn_stride),
+                padding=(cnn_padding, cnn_padding)
             )
-            # [(H_in + 2 * padding - dilation * (kernel_size - 1) - 1) / stride] + 1
-            w = int(((depth_img_size[1] + 2 * padding - 1 * (kernel_size - 1) - 1) / stride) + 1)
-            h = int(((depth_img_size[2] + 2 * padding - 1 * (kernel_size - 1) - 1) / stride) + 1)
-            self.depth_shaper = nn.Linear(
-                in_features=w * h,
-                out_features=self.hidden_dims,
+
+            # cnn_out_shape = [(H_in + 2 * padding - dilation * (kernel_size - 1) - 1) / stride] + 1
+            w_cnn = int(((depth_img_size[1] + 2 * cnn_padding - 1 * (cnn_kernel_size - 1) - 1) / cnn_stride) + 1)
+            h_cnn = int(((depth_img_size[2] + 2 * cnn_padding - 1 * (cnn_kernel_size - 1) - 1) / cnn_stride) + 1)
+
+            self.max_pooling = nn.MaxPool2d(
+                kernel_size=(pooling_kernel_size, pooling_kernel_size),
+                stride=(pooling_stride, pooling_stride),
+                padding=(pooling_padding, pooling_padding)
+            )
+
+            # max_pooling_out_shape = [(H_in + 2 * padding - dilation * (kernel_size - 1) - 1) / stride] + 1
+            w_max_pooling = int(
+                ((w_cnn + 2 * pooling_padding - 1 * (pooling_kernel_size - 1) - 1) / pooling_stride) + 1)
+            h_max_pooling = int(
+                ((h_cnn + 2 * pooling_padding - 1 * (pooling_kernel_size - 1) - 1) / pooling_stride) + 1)
+
+            self.depth_img_reconstructor = nn.Linear(
+                in_features=self.hidden_dims * self.num_history,
+                out_features=w_max_pooling * h_max_pooling,
             )
 
         self.criterion = nn.MSELoss(reduction="none")
 
-    def forward(self, obs_history, depth_img_buffer=None, inference=False):
-        # depth image feature extraction
-        if self.depth_img_size and depth_img_buffer is not None:
-            B = depth_img_buffer.shape[0]
-            depth_img_hidden = self.cnn(depth_img_buffer).squeeze().view(B, -1)
-            depth_img_hidden = self.depth_shaper(depth_img_hidden)
+    def forward(self, obs_history, depth_img_buffer, inference=False, compute_loss=False):
 
         if self.diff == 1:
             obs_history = torch.diff(obs_history, dim=1)
@@ -341,16 +355,44 @@ class SensorSimulator(nn.Module):
             predictions = self.layer_norm(predictions)
             predictions = sensor_gates * predictions
 
-        if self.depth_img_size and depth_img_buffer is not None:
-            predictions = torch.cat([predictions, depth_img_hidden], dim=1)
+        # depth image feature extraction
+        if self.depth_img_size:
+            depth_img_hidden = self.cnn(depth_img_buffer)
+            depth_img_hidden = self.max_pooling(depth_img_hidden)  # B, 1, H, W
+
+            B, C, H, W = depth_img_hidden.shape
+            depth_img_reconstructed = self.depth_img_reconstructor(hidden_infs).reshape(B, C, H, W)
+
+            depth_img_concat = torch.cat([depth_img_hidden, depth_img_reconstructed], dim=1)
+
+            depth_img_fusion, indices = torch.max(depth_img_concat, dim=1)  # 粗暴取max
+
+            if compute_loss:
+                return predictions, depth_img_reconstructed, depth_img_hidden
+            else:
+                return torch.cat([predictions, depth_img_fusion.reshape(B, -1)], dim=1)
 
         return predictions
 
-    def loss_fn(self, obs_history, next_obs, ground_truth, kl_weight):
+    def loss_fn(self, obs_history, next_obs, ground_truth, depth_img_buffer, kl_weight):
         if self.use_vae:
             loss_dict = self.vae.loss_fn(obs_history, next_obs, ground_truth, kl_weight)
         else:
-            estimations = self.forward(obs_history)
+            if self.depth_img_size:
+                estimations, depth_img_reconstructed, depth_img_hidden = self.forward(
+                    obs_history,
+                    depth_img_buffer,
+                    compute_loss=True
+                )
+                img_recon_loss = self.criterion(depth_img_reconstructed, depth_img_hidden)
+            else:
+                estimations = self.forward(
+                    obs_history,
+                    depth_img_buffer,
+                    compute_loss=True
+                )
+                img_recon_loss = torch.zeros_like(estimations)
+
             est_loss = self.criterion(estimations, ground_truth)
 
             # calculate loss of each tasks
@@ -362,10 +404,10 @@ class SensorSimulator(nn.Module):
 
             for k, v in self.state_estimation_dim_dict.items():
                 mtl_loss_dict[k] = est_loss[:, sum_dim:sum_dim + v].sum(dim=1).mean().item()
-
+                base_loss = est_loss[:, sum_dim:sum_dim + v].sum(dim=1)
                 loss_list.append(
-                    0.5 * 1 / (self.w_uncertainty_loss[idx] ** 2) * est_loss[:, sum_dim:sum_dim + v] + \
-                    torch.log(1e-6 + self.w_uncertainty_loss[idx] ** 2) / v
+                    (0.5 * torch.exp(-self.w_uncertainty_loss[idx]) * base_loss + 0.5 *
+                    self.w_uncertainty_loss[idx]).unsqueeze(1)
                 )
 
                 mtl_uncertainty_weight_dict[k] = self.w_uncertainty_loss[idx].item()
@@ -382,6 +424,7 @@ class SensorSimulator(nn.Module):
                 "kld_loss": torch.zeros_like(est_loss),
                 "mtl_loss": mtl_loss_dict,
                 "w_uncertainty_loss": mtl_uncertainty_weight_dict,
+                "img_recon_loss": img_recon_loss
             }
 
         return loss_dict

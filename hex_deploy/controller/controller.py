@@ -1,13 +1,16 @@
+import sys
 import threading
 import warnings
+from multiprocessing import Process
+
 import numpy as np
 
 import time
 from pathlib import Path
-from config.hex_config import Config
-import platform
 
-from matplotlib import pyplot as plt
+from config.hex_config import Config
+import multiprocessing as mp
+import platform
 
 
 class BaseController:
@@ -23,24 +26,39 @@ class BaseController:
         self.obs_his = np.zeros((self.cfg.num_obs_his, 63))
         self.policy_output = np.zeros(18)
         self.action = np.zeros(18)
-        self.dt = self.cfg.dt * self.cfg.decimation
+        self.dt = self.cfg.policy_dt
         self.init_pos = self.cfg.sim.init_pos
         self.default_pos = self.cfg.default_pos
 
         if not self.cfg.fixed_command:
             self.MAC = True if platform.system() == 'Darwin' else False
-            try:
-                if self.MAC:
-                    from .gamepad_pygame import GamepadPygame
-                    self.gp = GamepadPygame(self.cfg.gamepad)
-                else:
+            if self.MAC:
+                from hex_deploy.controller.gamepad_pygame import GamepadProxy, gamepad_worker
+                self.manager = mp.Manager()
+                shared_state = self.manager.dict()
+                # 进程通信
+                shared_state.update({
+                    'vel_x': 0.0,
+                    'vel_y': 0.0,
+                    'vel_yaw': 0.0,
+                    'a_pressed': False,
+                    'b_pressed': False,
+                    'x_pressed': False,
+                    'y_pressed': False,
+                })
+
+                self.gp = GamepadProxy(shared_state)
+                self.p = Process(target=gamepad_worker, args=(shared_state,))
+                self.p.start()
+            else:
+                try:
                     from .gamepad import Gamepad
                     self.gp = Gamepad(self.cfg.gamepad)
                     self.gp_thread = threading.Thread(target=self.gp.run_thread)
                     self.gp_thread.start()
-            except:
-                self.cfg.fixed_command = True
-                warnings.warn("Gamepad Not Found, Using Fixed Default Command !")
+                except:
+                    self.cfg.fixed_command = True
+                    warnings.warn("Gamepad Not Found, Using Fixed Default Command !")
 
     def load_policy(self, *args):
         raise NotImplementedError
@@ -66,7 +84,6 @@ class BaseController:
                 break
 
         self._robot.stop()
-        self.gp.disable()
 
         print("saving data...")
         nowtime = time.strftime("%Y-%m-%d-%H-%M-%S", time.localtime())
@@ -75,6 +92,11 @@ class BaseController:
         np.savez(f"./data/{nowtime}.npz", **self._robot.logger)
 
         print("logs saving over!")
+
+        if self.MAC:
+            pass
+        else:
+            self.gp.disable()
 
     def step(self, kp, kd, motor_cmd):
         self._robot.set_motor_command(kp, kd, motor_cmd)
@@ -85,7 +107,8 @@ class BaseController:
             gamepad_command=self.get_gamepad_command(),
             dof_pos=np.array(self._robot.dof_pos),
             dof_vel=np.array(self._robot.dof_vel),
-            last_action=self.policy_output
+            last_action=self.policy_output,
+            depth_img=self._robot.depth_img
         )
         self.policy_output = self.load_policy(self.obs)
         self.action = self.processing_action(self.policy_output)
@@ -135,8 +158,6 @@ class BaseController:
 
     def get_gamepad_command(self):
         if not self.cfg.fixed_command and self.gp.connected:
-            if self.MAC:
-                self.gp.update()
             self._robot.gamepad_cmd = np.array([self.gp.vel_x, self.gp.vel_y, self.gp.vel_yaw])
             return np.array([self.gp.vel_x, self.gp.vel_y, self.gp.vel_yaw])
         else:

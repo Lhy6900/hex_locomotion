@@ -15,6 +15,7 @@ from inputs import get_gamepad
 import time
 import warnings
 
+
 class Gamepad:
     def __init__(self, cfg=None) -> None:
         self.cfg = cfg
@@ -22,39 +23,36 @@ class Gamepad:
         self._vel_x = 0.
         self._vel_y = 0.
         self._vel_yaw = 0.
-        
+
         self._a_pressed = False
         self._b_pressed = False
         self._x_pressed = False
         self._y_pressed = False
-        
+
         self._vel_x_max = self.cfg.vel_x_max
         self._vel_y_max = self.cfg.vel_y_max
         self._vel_yaw_max = self.cfg.vel_yaw_max
-        
+
         self.enable = True
         self.connected = True
-    
+
     def update(self):
-        # print(self.vel_x, self.vel_y, self._vel_yaw)
         try:
             events = get_gamepad()
             for event in events:
                 self._analysis(event)
-            # temp
-            # self._vel_y = 0.
-            # self._vel_yaw = 0.
+
         except:
             self.connected = False
             warnings.warn('Gamepad is not connected!')
-            
+
     def run_thread(self):
         while self.enable:
             self.update()
-        
+
     def disable(self):
         self.enable = False
-            
+
     def _analysis(self, event):
         # print(event.state)
         if event.ev_type == 'Key' and event.code == 'BTN_SOUTH':
@@ -74,23 +72,23 @@ class Gamepad:
             self._vel_yaw = event.state / 32767 * self._vel_yaw_max
         else:
             pass
-        
+
     @property
     def vel_x(self):
         return self._vel_x
-    
+
     @property
     def vel_y(self):
         return self._vel_y
-    
+
     @property
     def vel_yaw(self):
         return self._vel_yaw
-    
+
     @property
     def a_pressed(self):
         return self._a_pressed
-    
+
     @property
     def b_pressed(self):
         return self._b_pressed
@@ -101,4 +99,3 @@ if __name__ == '__main__':
     while True:
         joy.update()
         print(joy.vel_x, joy.vel_y, joy.vel_yaw, joy.a_pressed, joy.b_pressed)
-        

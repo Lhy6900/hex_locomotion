@@ -2,7 +2,7 @@ import os
 import sys
 
 current_file_path = os.path.abspath(__file__)
-sys.path.append("/" + current_file_path.strip("deploy/deploy.py"))
+sys.path.append("/" + current_file_path.strip("hex_deploy/deploy.py"))
 from DreamWaQ.modules.actor_critic import ActorCriticWithSensorSimulator
 
 import numpy as np
@@ -37,10 +37,11 @@ class HexController(BaseController):
                 "foot_force",
                 "foot_linear_velocity",
                 "foot_position"
-            ]
+            ],
+            use_depth_img=True,
         )
 
-        loaded_dict = torch.load(self.cfg.model_path, map_location='cpu')
+        loaded_dict = torch.load(self.cfg.model_path, map_location='mps')
         self.policy.load_state_dict(loaded_dict['model_state_dict'])
 
     def processing_observation(
@@ -50,7 +51,8 @@ class HexController(BaseController):
             gamepad_command,
             dof_pos,
             dof_vel,
-            last_action
+            last_action,
+            depth_img,
     ):
         if self.cfg.fixed_command:
             command = self.cfg.command
@@ -74,7 +76,7 @@ class HexController(BaseController):
         obs = np.clip(obs, -self.cfg.clip_obs, self.cfg.clip_obs)
         self.obs_his = np.vstack((self.obs_his[1:, :], obs))
 
-        return {'obs': obs, 'obs_history': self.obs_his}
+        return {'obs': obs, 'obs_history': self.obs_his, 'depth_img': depth_img}
 
     def processing_action(self, policy_output):
         action = policy_output
@@ -89,7 +91,8 @@ class HexController(BaseController):
     def load_policy(self, obs):
         obs_dict = {
             "obs": torch.as_tensor(obs["obs"], dtype=torch.float).unsqueeze(0),
-            "obs_history": torch.as_tensor(obs["obs_history"], dtype=torch.float).unsqueeze(0)
+            "obs_history": torch.as_tensor(obs["obs_history"], dtype=torch.float).unsqueeze(0),
+            "depth_img": torch.as_tensor(obs["depth_img"], dtype=torch.float).unsqueeze(0),
         }
 
         action = self.policy.act_inference(obs_dict).squeeze(0)

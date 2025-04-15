@@ -407,6 +407,8 @@ class HexPPO(PPO):
         sensor_simulator_norm = 0
         w_uncertainty_loss = {}
         mtl_loss_dict = {}
+        mean_img_recon_loss = 0
+
         generator = self.storage.mini_batch_generator(
             self.cfg.algorithm.num_mini_batches,
             self.cfg.algorithm.num_learning_epochs,
@@ -499,8 +501,10 @@ class HexPPO(PPO):
                     obs_history=obs_history_batch,
                     next_obs=next_obs_batch,
                     ground_truth=estimation_values_batch,
+                    depth_img_buffer=depth_img_batch,
                     kl_weight=self.kl_weight
                 )
+
                 valid = (dones_batch == 0).squeeze()
                 sensor_simulator_loss = torch.mean(
                     sensor_simulator_loss_dict["loss"][valid]
@@ -513,6 +517,11 @@ class HexPPO(PPO):
                 sensor_simulator_loss += moe_load_loss
                 loss = loss + sensor_simulator_loss
 
+                if self.actor_critic.use_depth_img:
+                    loss = loss + torch.mean(
+                        sensor_simulator_loss_dict["img_recon_loss"][valid]
+                    )
+
                 with torch.no_grad():
                     recons_loss = torch.mean(
                         sensor_simulator_loss_dict["recons_loss"][valid]
@@ -523,10 +532,14 @@ class HexPPO(PPO):
                     kld_loss = torch.mean(
                         sensor_simulator_loss_dict["kld_loss"][valid]
                     )
+                    img_recon_loss = torch.mean(
+                        sensor_simulator_loss_dict["img_recon_loss"][valid]
+                    )
 
                 mean_recons_loss += recons_loss.item()
                 mean_est_loss += est_loss.item()
                 mean_kld_loss += kld_loss.item()
+                mean_img_recon_loss += img_recon_loss.item()
 
                 # update uncertainty loss
                 for k, v in sensor_simulator_loss_dict["w_uncertainty_loss"].items():
@@ -562,7 +575,9 @@ class HexPPO(PPO):
         mean_value_loss /= num_updates
         mean_surrogate_loss /= num_updates
         mean_entropy_loss /= num_updates
-
+        mean_img_recon_loss /= (
+                num_updates * self.cfg.algorithm.num_adaptation_module_substeps
+        )
         mean_est_loss /= (
                 num_updates * self.cfg.algorithm.num_adaptation_module_substeps
         )
@@ -570,10 +585,14 @@ class HexPPO(PPO):
         mean_kl_div /= num_updates
 
         for k, _ in w_uncertainty_loss.items():
-            w_uncertainty_loss[k] /= num_updates
+            w_uncertainty_loss[k] /= (
+                    num_updates * self.cfg.algorithm.num_adaptation_module_substeps
+            )
 
         for k, _ in mtl_loss_dict.items():
-            mtl_loss_dict[k] /= num_updates
+            mtl_loss_dict[k] /= (
+                    num_updates * self.cfg.algorithm.num_adaptation_module_substeps
+            )
 
         sensor_simulator_loss_dict["mtl_loss"] = mtl_loss_dict
 
@@ -592,5 +611,6 @@ class HexPPO(PPO):
             actor_grad_norm,
             critic_grad_norm,
             sensor_simulator_norm,
-            w_uncertainty_loss
+            w_uncertainty_loss,
+            mean_img_recon_loss
         )

@@ -78,7 +78,7 @@ if __name__ == '__main__':
 
     train_cfg = HexRunnerCfg()
     env_cfg: ManagerBasedRLEnvCfg = hex_cfg
-    path = "logs/compare_visual_w_un/Apr08_16-05-03_HexMini/model_17000.pt"
+    path = "logs/visual/Apr12_14-29-26_HexMini/model_20000.pt"
     # change up lines for your own env
 
     args, env_cfg, train_cfg = prepare_args(env_cfg, train_cfg)

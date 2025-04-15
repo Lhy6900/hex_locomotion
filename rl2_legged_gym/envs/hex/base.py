@@ -77,11 +77,11 @@ class HexSimData(SimData):
 
 class Reward:
     # constrains on CMD
-    tracking_lin_vel = RewardTerm(basic_reward.tracking_lin_vel, 1.25, {"sigma": 0.25})  # sigma 越小，精度越高
+    tracking_lin_vel = RewardTerm(basic_reward.tracking_lin_vel, 1.0, {"sigma": 0.25})  # sigma 越小，精度越高
     tracking_ang_vel = RewardTerm(basic_reward.tracking_ang_vel, 0.5, {"sigma": 0.25})
     # constrains on states
     lin_vel_z = RewardTerm(basic_reward.lin_vel_z, -2.0)
-    ang_vel_xy = RewardTerm(basic_reward.ang_vel_xy, -0.5)
+    ang_vel_xy = RewardTerm(basic_reward.ang_vel_xy, -0.25)
     orientation = RewardTerm(basic_reward.orientation, -1.0)
     pos_limit = RewardTerm(basic_reward.dof_pos_limits, -8.0)
     body_height = RewardTerm(basic_reward.base_height, weight=-15.0, cfg={"height_target": 0.35})
@@ -90,6 +90,7 @@ class Reward:
     # constrains on DOF
     dof_acc = RewardTerm(basic_reward.dof_acc, -2.5e-7)  # penalize dof accelerations
     action_rate = RewardTerm(basic_reward.action_rate, -0.5e-2)  # penalize changes in actions
+    # dof_vel = RewardTerm(basic_reward.dof_vel, -1e-4)
     action_smoothness_1 = RewardTerm(hex_reward.reward_action_smoothness_1, -1e-4)  # 1-order smoothness
     stand_still = RewardTerm(basic_reward.stand_still, -1e-3)
 
@@ -131,7 +132,18 @@ foot_position = ObservationTerm(hex_obs.foot_position, scale=1.0)
 privileged_com_displacement = ObservationTerm(basic_obs.com_displacement)
 privileged_lin_vel = ObservationTerm(basic_obs.base_lin_vel)
 privileged_height_map = ObservationTerm(basic_obs.measure_height)
-
+privileged_ang_vel = ObservationTerm(basic_obs.base_ang_vel) # no noise
+privileged_proj_gravity = ObservationTerm(basic_obs.projected_gravity)
+privileged_dof_pos = ObservationTerm(basic_obs.dof_pos)
+privileged_dof_vel = ObservationTerm(basic_obs.dof_vel)
+privileged_friction = ObservationTerm(basic_obs.friction)
+privileged_restitution = ObservationTerm(basic_obs.restitution)
+privileged_base_mass = ObservationTerm(basic_obs.base_mass)
+privileged_motor_strength = ObservationTerm(basic_obs.motor_strength)
+privileged_motor_offset = ObservationTerm(basic_obs.motor_offset)
+privileged_d_gain = ObservationTerm(basic_obs.d_gain)
+privileged_p_gain = ObservationTerm(basic_obs.p_gain)
+privileged_motor_coulomb_friction = ObservationTerm(basic_obs.motor_coulomb_friction)
 
 class Observation:
     # TODO 必须注意，一个obs group里面的顺序是按照首字母排序的
@@ -150,17 +162,19 @@ class Observation:
         privileged_com_displacement,
         privileged_lin_vel,
         privileged_height_map,
-        # estimate values
-        base_force,
-        base_height,
-        calf_angular_velocity,
-        calf_force,
-        calf_linear_velocity,
-        calf_position,
-        foot_angular_velocity,
-        foot_force,
-        foot_linear_velocity,
-        foot_position
+        # more information
+        privileged_ang_vel,
+        privileged_proj_gravity,
+        privileged_dof_pos,
+        privileged_dof_vel,
+        privileged_friction,
+        privileged_restitution,
+        privileged_base_mass,
+        privileged_motor_strength,
+        privileged_motor_offset,
+        privileged_d_gain,
+        privileged_p_gain,
+        privileged_motor_coulomb_friction,
     )
 
     print(
@@ -175,7 +189,8 @@ class Event:
         basic_event.random_base_props,
         mode="startup",
         # 加大
-        cfg={"payload": (-1.0, 1.0), "com_displacement": (-0.05, 0.05)}
+        # cfg={"payload": (-1.0, 15.0), "com_displacement": (-0.15, 0.15)}
+        cfg={"payload": (-1.0, 1.0), "com_displacement": (-0.10, 0.10)}
     )
 
     random_rigid = EventTerm(

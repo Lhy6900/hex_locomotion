@@ -1,6 +1,6 @@
 <mujoco model="mini_hex_v2">
 
-  <compiler angle="radian" meshdir="../meshes/" autolimits="true"/>
+  <compiler angle="radian" meshdir="../meshes/" autolimits="true" eulerseq="XYZ" />
   <default>
   <default class="foot_collision">
     <geom type="sphere" size="0.02" pos="0 0 -0.22" priority="1"  solref="1e-4 1" condim="6"
@@ -24,6 +24,11 @@
       <joint name="joint_fixed_world" type="free"/>
       <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.18 0.18 0.18 1" mesh="trunk"/>
       <geom size="0.25 0.06375 0.05" type="box" rgba="0.79216 0.81961 0.93333 0.1"/>
+      <!-- Depth camera mounted at [0.375, 0.032, -0.021] relative to trunk COM -->
+<!--      <body name="depth_camera_frame" pos="0.375 0.032 -0.021" quat="0.793 0 -0.609 0">-->
+      <body name="depth_camera_frame" pos="0.375 0.032 -0.021" euler="1.3 0 -1.57">
+        <camera name="depth_camera" mode="fixed" fovy="58" resolution="32 32"/>
+      </body>
       <body name="link_front_left_hip" pos="0.3003 0.05 0">
         <inertial pos="-0.00249 0.00198 1.8e-05" quat="0.475388 0.475388 0.523456 0.523456" mass="0.506" diaginertia="0.000294462 0.000258577 0.000161487"/>
         <joint class="active" name="joint_front_left_abad" pos="0 0 0" axis="1 0 0" range="-0.6632 0.6632"/>
