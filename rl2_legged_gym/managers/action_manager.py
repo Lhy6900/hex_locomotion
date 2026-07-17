@@ -95,7 +95,7 @@ class ActionManager:
 
         # command drop randomization -> overcome "dt is too short"
         if self.cfg.simulate_dt_is_too_short:
-            if np.random.rand() < 0.1:
+            if np.random.rand() < 0.05:
                 # repeat cmd to simulate lags, drop commands
                 self.robot_data.lag_buffer = self.robot_data.lag_buffer[1:] + [self.robot_data.lag_buffer[-1]]
             else:

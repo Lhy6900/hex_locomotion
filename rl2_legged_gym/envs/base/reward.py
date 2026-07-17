@@ -125,7 +125,7 @@ class basic_reward:
 
     def base_height(sim_data: SimData, robot_data: RobotData, cfg: dict):
         # Penalize base height away from target
-        height_target = cfg.get("height_target", 0.4)
+        height_target = cfg.get("height_target", 0.35)
         base_height = torch.mean(robot_data.root_state[:, 2].unsqueeze(1) - robot_data.measured_height, dim=1)
         return torch.square(base_height - height_target)
 

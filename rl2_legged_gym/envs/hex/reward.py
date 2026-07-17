@@ -33,7 +33,7 @@ class hex_reward:
 
         return torch.sum(diff, dim=1)
 
-    def reward_gait(sim_data: SimData, robot_data: RobotData, cfg: dict):
+    def reward_3_3_synchronize(sim_data: SimData, robot_data: RobotData, cfg: dict):
         # encourage 1,4,5 2,3,6 leg movements are same
         leg_1_actions = robot_data.action[:, :3]
         leg_2_actions = robot_data.action[:, 3:6]
@@ -69,7 +69,10 @@ class hex_reward:
 
         return cv
 
-    def reward_hex_3_3_contact_ground(sim_data: SimData, robot_data: RobotData, cfg: dict):
+    def brisk_pace(sim_data: SimData, robot_data: RobotData, cfg: dict):
+        return torch.norm(robot_data.contact_force[:, robot_data.feet_indices, 2], dim=-1)
+
+    def reward_3_3_contact_ground(sim_data: SimData, robot_data: RobotData, cfg: dict):
         contact_filt = torch.logical_or(robot_data.last_contact[:, :, 0], robot_data.last_contact[:, :, 1])
         # 第一种情况: 索引 0, 3, 4 着地，索引 1, 2, 5 腾空
         condition1 = torch.all(contact_filt[:, [0, 3, 4]], dim=1) & ~torch.any(contact_filt[:, [1, 2, 5]], dim=1)
@@ -77,6 +80,17 @@ class hex_reward:
         condition2 = torch.all(contact_filt[:, [1, 2, 5]], dim=1) & ~torch.any(contact_filt[:, [0, 3, 4]], dim=1)
         # 给予奖励
         reward = (condition1 | condition2).float()
-
         return reward
 
+    def reward_3_3(sim_data: SimData, robot_data: RobotData, cfg: dict):
+        # stand still -> synchronize
+        reward_3_3_synchronize = - 0.1 * hex_reward.reward_3_3_synchronize(sim_data, robot_data, cfg)
+        # pace -> gentle contact
+        reward_3_3_contact_ground = hex_reward.reward_3_3_contact_ground(sim_data, robot_data, cfg)
+        reward_3_3_brisk_pace = - 0.0001 * hex_reward.brisk_pace(sim_data, robot_data, cfg)
+
+        cmd_norm = torch.norm(robot_data.command[:, :2], dim=1)
+
+        reward = torch.where(cmd_norm < 0.2, reward_3_3_synchronize, reward_3_3_contact_ground + reward_3_3_brisk_pace)
+
+        return reward

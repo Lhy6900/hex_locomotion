@@ -70,7 +70,7 @@ class RunnerCfg(BasicRunnerCfg):
         max_iterations = 3000  # number of policy updates
         # logging
         save_interval = 500  # check for potential saves every this many iterations
-        record_interval = 500
+        record_interval = -1
         # load and resume
         resume = False
         load_run = -1  # -1 = last run
@@ -81,17 +81,22 @@ class RunnerCfg(BasicRunnerCfg):
 class HexRunnerCfg(BasicRunnerCfg):
     class algorithm(BasicRunnerCfg.algorithm):
         learning_rate = 1e-3
-        state_estimator_learning_rate = 5.e-4
+        state_estimator_learning_rate = 1e-5
+        num_adaptation_module_substeps = 1
+        use_clipped_value_loss = True
         vae_learning_rate = 5.e-4  # for dreamwaq series
         kl_weight = 1.
-        entropy_coef = 0.0175
-        value_loss_coef = 0.1
+        clip_param = 0.2
+        num_learning_epochs = 5
+        entropy_coef = 0.005 # 大->增加探索
+        desired_kl = 0.01
+        value_loss_coef = 1
         schedule = 'adaptive'  # could be adaptive, fixed
 
     class policy:
-        init_noise_std = 0.5
-        actor_hidden_dims = [512, 256, 128]
-        critic_hidden_dims = [512, 256, 128]
+        init_noise_std = 1.0
+        actor_hidden_dims = [64, 64, 64]
+        critic_hidden_dims = [1024, 512, 256]
         encoder_hidden_dims = [256, 128, 64]
         decoder_hidden_dims = [64, 128, 256]
 
@@ -103,14 +108,14 @@ class HexRunnerCfg(BasicRunnerCfg):
 
     class runner:
         run_name = 'HexMini'
-        experiment_name = 'pure_ppo_noise_default_scale1_base_height_base_lin_vel_with_coulomb_friction'
+        experiment_name = 'debug'
         # experiment_name = 'drwamwaq_noise0.1_scale_not_1_base_height_base_lin_vel'
 
         num_steps_per_env = 40  # per iteration
-        max_iterations = 30000  # number of policy updates
+        max_iterations = 20000  # number of policy updates
         # logging
         save_interval = 100  # check for potential saves every this many iterations
-        record_interval = -1
+        record_interval = 100
         # load and resume
         resume = False
         load_run = -1  # -1 = last run

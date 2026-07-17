@@ -371,10 +371,10 @@ class HexOnPolicyRunner(OnPolicyRunner):
             num_actions=self.env.num_actions,
             num_history=self.policy_cfg.num_history,
             activation="elu",
-            actor_hidden_dims=[512, 256, 128],  # TODO 改从config读入
-            critic_hidden_dims=[512, 256, 128],  # TODO 改从config读入
+            actor_hidden_dims=cfg.policy.actor_hidden_dims,
+            critic_hidden_dims=cfg.policy.critic_hidden_dims,
             state_estimation_type=state_estimation_type,
-            init_noise_std=1.0
+            init_noise_std=cfg.policy.init_noise_std
         ).to(self.device)
 
         self.policy = actor_critic_with_sensor_simulator
@@ -463,7 +463,7 @@ class HexOnPolicyRunner(OnPolicyRunner):
                 start = stop
                 self.alg.compute_returns(obs_dict["obs"], obs_dict["privileged_obs"], obs_dict["state_estimation"])
 
-            mean_value_loss, mean_surrogate_loss, mean_entropy_loss, mean_recons_loss, mean_est_loss, mean_kld_loss, mean_kl_div, moe_load_loss, sensor_simulator_loss_dict = self.alg.update(
+            mean_value_loss, mean_surrogate_loss, mean_entropy_loss, mean_recons_loss, mean_est_loss, mean_kld_loss, mean_kl_div, moe_load_loss, sensor_simulator_loss_dict, actor_grad_norm, critic_grad_norm, sensor_simulator_norm = self.alg.update(
                 it)
             stop = time.time()
             learn_time = stop - start
@@ -534,6 +534,10 @@ class HexOnPolicyRunner(OnPolicyRunner):
         self.writer.add_scalar('Perf/total_fps', fps, locs['it'])
         self.writer.add_scalar('Perf/collection time', locs['collection_time'], locs['it'])
         self.writer.add_scalar('Perf/learning_time', locs['learn_time'], locs['it'])
+        self.writer.add_scalar('Grad/actor_grad_norm', locs['actor_grad_norm'], locs['it'])
+        self.writer.add_scalar('Grad/critic_grad_norm', locs['critic_grad_norm'], locs['it'])
+        self.writer.add_scalar('Grad/sensor_simulator_norm', locs['sensor_simulator_norm'], locs['it'])
+
         if len(locs['rewbuffer']) > 0:
             self.writer.add_scalar('Train/mean_reward', statistics.mean(locs['rewbuffer']), locs['it'])
             self.writer.add_scalar('Train/mean_episode_length', statistics.mean(locs['lenbuffer']), locs['it'])

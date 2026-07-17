@@ -173,6 +173,7 @@ class SensorSimulator(nn.Module):
             use_transformer=False,
             use_vae=False,
             use_variational_inference=False,
+            diff=2
     ):
         super().__init__()
         # check configs
@@ -184,7 +185,7 @@ class SensorSimulator(nn.Module):
                 "check use_moe, use_vae, use_transformer, transformer is only supported for moe.")
 
         self.num_obs = num_obs
-        self.num_history = num_history
+        self.num_history = num_history - diff
         self.state_estimation_dim_dict = state_estimation_dim_dict
         self.hidden_dims = hidden_dims
         # choose which architecture to use
@@ -195,6 +196,8 @@ class SensorSimulator(nn.Module):
 
         # moe loss buffer
         self.moe_loss = 0
+        self.diff = diff
+        self.softmax = torch.nn.Softmax(dim=1)
 
         if use_vae:
             # VAE -> Dreamwaq
@@ -251,14 +254,27 @@ class SensorSimulator(nn.Module):
             else:
                 self.sensor_heads = nn.ModuleList(
                     [nn.Linear(self.hidden_dims * self.num_history, self.state_estimation_dim_dict[s]) for s in
-                     self.state_estimation_dim_dict.keys()])
+                     self.state_estimation_dim_dict.keys()]
+                )
 
+        self.sensor_selector = nn.Linear(self.num_obs * self.num_history,
+                                         sum(self.state_estimation_dim_dict.values()))
+        self.layer_norm = nn.LayerNorm(sum(self.state_estimation_dim_dict.values()))
         self.criterion = nn.MSELoss(reduction="none")
 
-    def forward(self, obs_history):
+    def forward(self, obs_history, inference=False):
+        if self.diff == 1:
+            obs_history = torch.diff(obs_history, dim=1)
+        elif self.diff == 2:
+            first_order_diff = torch.diff(obs_history, dim=1)
+            obs_history = torch.diff(first_order_diff, dim=1)  # second_order_diff
+
+        # sensor selector -> generate gates
+        sensor_gates = self.softmax(self.sensor_selector(obs_history.reshape(obs_history.shape[0], -1)))
+
         if self.use_vae:
             (z, est), (latent_mu, latent_var, est_mu, est_var) = self.vae.sample(obs_history)
-            outputs = torch.cat([z, est], dim=1)
+            predictions = torch.cat([z, est], dim=1)
         else:
             # 0. feature shaper
             obs_history = self.base_shaper(obs_history)
@@ -276,16 +292,28 @@ class SensorSimulator(nn.Module):
             if self.use_variational_inference:
                 # variational inference
                 mean_predictions = [head(hidden_infs) for head in self.sensor_mean_heads]  # 3.1 predict mean
-                log_var_predictions = [head(hidden_infs) for head in self.sensor_log_var_heads]  # 3.2 predict logvar
                 mean_predictions = torch.cat(mean_predictions, dim=1)  # 注意顺序->state_estimation_type
-                log_var_predictions = torch.cat(log_var_predictions, dim=1)
-                # reparameterization
-                outputs = self.reparameterize(mean=mean_predictions, logvar=log_var_predictions)
-            else:
-                outputs = [head(hidden_infs) for head in self.sensor_heads]
-                outputs = torch.cat(outputs, dim=1)
 
-        return outputs
+                if inference: # TODO 要不要预测var？
+                    predictions = mean_predictions
+                else:
+                    log_var_predictions = [head(hidden_infs) for head in
+                                           self.sensor_log_var_heads]  # 3.2 predict logvar
+                    log_var_predictions = torch.cat(log_var_predictions, dim=1)
+                    log_var_predictions = torch.clip(log_var_predictions, max=0.5)  # 避免数值不稳定
+
+                    # reparameterization
+                    predictions = self.reparameterize(mean=mean_predictions, logvar=log_var_predictions)
+
+            else:
+                predictions = [head(hidden_infs) for head in self.sensor_heads]
+                predictions = torch.cat(predictions, dim=1)
+
+            # sensor selector -> selector sensors, hadamard product
+            predictions = self.layer_norm(predictions)
+            predictions = sensor_gates * predictions
+
+        return predictions
 
     def loss_fn(self, obs_history, next_obs, ground_truth, kl_weight):
         if self.use_vae:

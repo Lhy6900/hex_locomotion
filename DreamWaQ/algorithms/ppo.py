@@ -7,6 +7,7 @@ from DreamWaQ.modules import ActorCritic
 from DreamWaQ.storage import RolloutStorage
 from DreamWaQ.storage.rollout_storage import HexRolloutStorage
 from DreamWaQ.training_config import RunnerCfg
+from rl2_legged_gym.utils.helpers import compute_grad_norm
 
 
 class PPO:
@@ -309,32 +310,9 @@ class HexPPO(PPO):
         self.cfg = cfg
         self.device = device
 
-        # for sensor_simulator
-        if self.actor_critic.state_estimation_flag:
-            # 0. get all params
-            all_params = list(self.actor_critic.parameters())
-            # 1. get state estimator params
-            sensor_simulator_params = list(self.actor_critic.sensor_simulator.parameters())
-            # 2. filter
-            sensor_simulator_param_ids = {id(p) for p in sensor_simulator_params}
-            actor_critic_params = [p for p in all_params if id(p) not in sensor_simulator_param_ids]
-            # 3. initialize optimizer
-            # 3.1 A2C
-            self.optimizer = optim.Adam(
-                actor_critic_params,
-                lr=self.cfg.algorithm.learning_rate,
-            )
-            # 3.2 state estimator
-            if self.actor_critic.state_estimation_flag:
-                self.sensor_simulator_optimizer = optim.Adam(
-                    sensor_simulator_params,
-                    lr=self.cfg.algorithm.state_estimator_learning_rate,
-                )
-        else:
-            # A2C
-            self.optimizer = optim.Adam(
-                self.actor_critic.parameters(), lr=self.cfg.algorithm.learning_rate, weight_decay=0.01
-            )
+        self.optimizer = optim.Adam(
+            self.actor_critic.parameters(), lr=self.cfg.algorithm.learning_rate
+        )
 
         self.transition = HexRolloutStorage.Transition()
         self.kl_weight = self.cfg.algorithm.kl_weight
@@ -407,6 +385,9 @@ class HexPPO(PPO):
         mean_kl_div = 0
         moe_load_loss = 0  # MOE
         sensor_simulator_loss_dict = {}
+        actor_grad_norm = 0
+        critic_grad_norm = 0
+        sensor_simulator_norm = 0
 
         generator = self.storage.mini_batch_generator(
             self.cfg.algorithm.num_mini_batches,
@@ -467,10 +448,6 @@ class HexPPO(PPO):
                     for param_group in self.optimizer.param_groups:
                         param_group['lr'] = self.learning_rate
 
-                    if self.actor_critic.state_estimation_flag:
-                        for param_group in self.sensor_simulator_optimizer.param_groups:
-                            param_group['lr'] = self.learning_rate
-
             # Surrogate loss
             ratio = torch.exp(actions_log_prob_batch - torch.squeeze(old_actions_log_prob_batch))
             surrogate = -torch.squeeze(advantages_batch) * ratio
@@ -491,66 +468,58 @@ class HexPPO(PPO):
                 value_loss = (returns_batch - value_batch).pow(2).mean()
 
             loss = (
-                    surrogate_loss # 0.002
-                    + self.cfg.algorithm.value_loss_coef * value_loss # value_loss_coef = 1 0.012
-                    - self.entropy_coef * entropy_batch.mean() # entropy_coef 0.0015 25 0.0375
+                    surrogate_loss  # 0.002
+                    + self.cfg.algorithm.value_loss_coef * value_loss  # value_loss_coef = 1 0.012
+                    - self.entropy_coef * entropy_batch.mean()  # entropy_coef 0.0015 25 0.0375
             )
+
+            # state estimation part
+            if self.actor_critic.state_estimation_flag:
+                sensor_simulator_loss_dict = self.actor_critic.sensor_simulator.loss_fn(
+                    obs_history=obs_history_batch,
+                    next_obs=next_obs_batch,
+                    ground_truth=estimation_values_batch,
+                    kl_weight=self.kl_weight
+                )
+                valid = (dones_batch == 0).squeeze()
+                sensor_simulator_loss = torch.mean(
+                    sensor_simulator_loss_dict["loss"][valid]
+                )
+                if "moe_load_loss" in sensor_simulator_loss_dict.keys():
+                    moe_load_loss = sensor_simulator_loss_dict["moe_load_loss"]
+                else:
+                    moe_load_loss = torch.tensor(0.0, device=sensor_simulator_loss.device)
+
+                sensor_simulator_loss += moe_load_loss
+                loss = loss + sensor_simulator_loss
+
+                with torch.no_grad():
+                    recons_loss = torch.mean(
+                        sensor_simulator_loss_dict["recons_loss"][valid]
+                    )
+                    est_loss = torch.mean(
+                        sensor_simulator_loss_dict["est_loss"][valid]
+                    )
+                    kld_loss = torch.mean(
+                        sensor_simulator_loss_dict["kld_loss"][valid]
+                    )
+
+                mean_recons_loss += recons_loss.item()
+                mean_est_loss += est_loss.item()
+                mean_kld_loss += kld_loss.item()
 
             # Gradient step
             self.optimizer.zero_grad()
             loss.backward()
-            nn.utils.clip_grad_norm_(
-                self.actor_critic.parameters(),
-                self.cfg.algorithm.max_grad_norm,
-            )
+            actor_grad_norm = compute_grad_norm(self.actor_critic.actor)
+            critic_grad_norm = compute_grad_norm(self.actor_critic.critic)
+            sensor_simulator_norm = compute_grad_norm(self.actor_critic.sensor_simulator)
+
             self.optimizer.step()
             mean_value_loss += value_loss.item()
             mean_surrogate_loss += surrogate_loss.item()
             mean_entropy_loss += entropy_batch.mean().item()
             mean_kl_div += kl_mean.item()
-
-            # state estimation part
-            if self.actor_critic.state_estimation_flag:
-                for _ in range(self.cfg.algorithm.num_adaptation_module_substeps):
-                    self.sensor_simulator_optimizer.zero_grad()
-                    sensor_simulator_loss_dict = self.actor_critic.sensor_simulator.loss_fn(
-                        obs_history=obs_history_batch,
-                        next_obs=next_obs_batch,
-                        ground_truth=estimation_values_batch,
-                        kl_weight=self.kl_weight
-                    )
-                    valid = (dones_batch == 0).squeeze()
-                    sensor_simulator_loss = torch.mean(
-                        sensor_simulator_loss_dict["loss"][valid]
-                    )
-                    if "moe_load_loss" in sensor_simulator_loss_dict.keys():
-                        moe_load_loss = sensor_simulator_loss_dict["moe_load_loss"]
-                    else:
-                        moe_load_loss = torch.tensor(0.0, device=sensor_simulator_loss.device)
-
-                    sensor_simulator_loss += moe_load_loss
-
-                    sensor_simulator_loss.backward()
-
-                    nn.utils.clip_grad_norm_(
-                        self.actor_critic.sensor_simulator.parameters(),
-                        self.cfg.algorithm.max_grad_norm,
-                    )
-                    self.sensor_simulator_optimizer.step()
-                    with torch.no_grad():
-                        recons_loss = torch.mean(
-                            sensor_simulator_loss_dict["recons_loss"][valid]
-                        )
-                        est_loss = torch.mean(
-                            sensor_simulator_loss_dict["est_loss"][valid]
-                        )
-                        kld_loss = torch.mean(
-                            sensor_simulator_loss_dict["kld_loss"][valid]
-                        )
-
-                    mean_recons_loss += recons_loss.item()
-                    mean_est_loss += est_loss.item()
-                    mean_kld_loss += kld_loss.item()
 
         num_updates = (
                 self.cfg.algorithm.num_learning_epochs
@@ -576,5 +545,8 @@ class HexPPO(PPO):
             mean_kld_loss,
             mean_kl_div,
             moe_load_loss,
-            sensor_simulator_loss_dict
+            sensor_simulator_loss_dict,
+            actor_grad_norm,
+            critic_grad_norm,
+            sensor_simulator_norm
         )

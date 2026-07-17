@@ -226,7 +226,7 @@ def hex_visualize_all(path, exp_name):
     fig.text(0.5, 0.90, "Figure 1: DOD Position & Action Changes",
              ha='center', fontsize=30, fontweight='bold')
 
-    # %% Figure 2: CMD
+    # # %% Figure 2: CMD
     ax2 = fig.add_subplot(gs_main[1])
     time = np.arange(cmd.shape[0])
     ax2.plot(time, cmd[:, 0], label="X Velocity", alpha=0.7)
@@ -293,6 +293,6 @@ def hex_visualize_all(path, exp_name):
 
 
 if __name__ == '__main__':
-    hex_visualize_all(path="/Users/yangxuekang/PycharmProjects/rl2_legged_gym/deploy/data/2025-03-17-16-24-36.npz", exp_name="3000")
+    hex_visualize_all(path="/Users/yangxuekang/PycharmProjects/rl2_legged_gym/deploy/data/data.npz", exp_name="3000")
     # visualize_all("/Users/yangxuekang/PycharmProjects/rl2_legged_gym/deploy/data/nianqiankp20kd0.75.npz")
     # plot_action("/Users/yangxuekang/PycharmProjects/rl2_legged_gym/deploy/data/kp20_kd0.75.npz")

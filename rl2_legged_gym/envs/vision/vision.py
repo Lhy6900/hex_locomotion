@@ -4,11 +4,11 @@ import numpy as np
 import warp as wp
 import cv2
 import torch
-from RL2_legged_gym.data import SimData, RobotData
-from RL2_legged_gym.managers.manager_term_cfg import RobotDataTerm
+from rl2_legged_gym.data import SimData, RobotData
+from rl2_legged_gym.managers.manager_term_cfg import RobotDataTerm
 
-from RL2_legged_gym.utils.quat import *
-from RL2_legged_gym.utils.warp_camera import WarpDepth
+from rl2_legged_gym.utils.quat import *
+from rl2_legged_gym.utils.warp_camera import WarpDepth
 from .vision_config import depth_config
 
 class DepthCamera:

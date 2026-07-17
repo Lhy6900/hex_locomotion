@@ -1,13 +1,13 @@
 import numpy as np
 import torch
-from RL2_legged_gym import LEGGED_GYM_ROOT_DIR
-from RL2_legged_gym.managers.manager_term_cfg import *
-from RL2_legged_gym.data import SimData, RobotData
-from RL2_legged_gym.rl_env_cfg import ManagerBasedRLEnvCfg
-from RL2_legged_gym.envs.base import *
-from RL2_legged_gym.envs.ostrich import *
-from RL2_legged_gym.utils.terrain import Terrain
-from RL2_legged_gym.envs.vision import depth_vision, obs_depth_img
+from rl2_legged_gym import LEGGED_GYM_ROOT_DIR
+from rl2_legged_gym.managers.manager_term_cfg import *
+from rl2_legged_gym.data import SimData, RobotData
+from rl2_legged_gym.rl_env_cfg import ManagerBasedRLEnvCfg
+from rl2_legged_gym.envs.base import *
+from rl2_legged_gym.envs.ostrich import *
+from rl2_legged_gym.utils.terrain import Terrain
+from rl2_legged_gym.envs.vision import depth_vision, obs_depth_img
 
 class OstrichSimData(SimData):
     class terrain(SimData.terrain):

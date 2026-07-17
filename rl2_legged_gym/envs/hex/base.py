@@ -28,6 +28,8 @@ class HexSimData(SimData):
         terminate_after_contacts_on = ["trunk"]  # > 1
         self_collisions = 0  # 1 to disable, 0 to enable...bitwise filter
         armature = 5e-4
+        damping = 0.02
+        friction = 0.02
 
     class init_state(SimData.init_state):
         pos = [0.0, 0.0, 0.38]  # x,y,z [m]
@@ -72,23 +74,24 @@ class HexSimData(SimData):
 
 class Reward:
     # constrains on CMD
-    tracking_lin_vel = RewardTerm(basic_reward.tracking_lin_vel, 1.0, {"sigma": 0.20}) #sigma 越小，精度越高
-    tracking_ang_vel = RewardTerm(basic_reward.tracking_ang_vel, 0.8, {"sigma": 0.05})
+    tracking_lin_vel = RewardTerm(basic_reward.tracking_lin_vel, 1.0, {"sigma": 0.20})  # sigma 越小，精度越高
+    tracking_ang_vel = RewardTerm(basic_reward.tracking_ang_vel, 1.0, {"sigma": 0.05})
     # constrains on states
     lin_vel_z = RewardTerm(basic_reward.lin_vel_z, -2.0)
     ang_vel_xy = RewardTerm(basic_reward.ang_vel_xy, -0.5)
     orientation = RewardTerm(basic_reward.orientation, -1.0)
     pos_limit = RewardTerm(basic_reward.dof_pos_limits, -5.0)
-    body_height = RewardTerm(basic_reward.base_height, weight=-10.0, cfg={"height_target": 0.40})
+    body_height = RewardTerm(basic_reward.base_height, weight=-2.0, cfg={"height_target": 0.40})
     collision = RewardTerm(basic_reward.collision, -3e-2)
-    termination = RewardTerm(basic_reward.termination, -1e-7)
+    # termination = RewardTerm(basic_reward.termination, 0)
     # constrains on DOF
     dof_acc = RewardTerm(basic_reward.dof_acc, -2.5e-7)  # penalize dof accelerations
     action_rate = RewardTerm(basic_reward.action_rate, -0.5e-2)  # penalize changes in actions
-    action_smoothness_1 = RewardTerm(hex_reward.reward_action_smoothness_1, -0.5e-2)  # 1-order smoothness
+    action_smoothness_1 = RewardTerm(hex_reward.reward_action_smoothness_1, -5e-3)  # 1-order smoothness
     action_smoothness_2 = RewardTerm(hex_reward.reward_action_smoothness_2, -1e-3)  # 2-order smoothness
     # constrains on gaits
-    reward_hex_3_3_contact_ground = RewardTerm(hex_reward.reward_hex_3_3_contact_ground, 0.5)
+    # reward_gaits = RewardTerm(hex_reward.reward_3_3, 0.5)
+    reward_gaits = RewardTerm(hex_reward.reward_3_3_synchronize, -0.01)
 
 
 # Actor Ovservations
@@ -119,6 +122,10 @@ foot_position = ObservationTerm(hex_obs.foot_position, scale=1.0)
 # Critic Observations
 privileged_com_displacement = ObservationTerm(basic_obs.com_displacement)
 privileged_lin_vel = ObservationTerm(basic_obs.base_lin_vel)
+privileged_measure_height = ObservationTerm(basic_obs.measure_height)
+
+
+
 
 
 class Observation:
@@ -129,7 +136,7 @@ class Observation:
     from run import state_estimation_type
     state_values = [globals()[state] for state in state_estimation_type]
     state_estimation = ObservationGroup(*state_values)
-    privileged_obs = ObservationGroup(privileged_com_displacement, privileged_lin_vel)
+    privileged_obs = ObservationGroup(privileged_com_displacement, privileged_lin_vel, privileged_measure_height)
 
     print(
         f"obs sequence:\n\tactor observation{sorted([key for key in obs.__dict__.keys() if key != 'concatenate_terms'])}\n\t"
@@ -152,13 +159,16 @@ class Event:
         cfg={"friction": (0.3, 3.0), "restitution": (0.0, 0.2)}
     )
 
+    # a_terrain_curriculum = EventTerm(basic_event.terrain_curriculum, mode="reset")
     reset_dof = EventTerm(basic_event.reset_dof, mode="reset", cfg={"limit": (0.9, 1.1)})
     reset_root_states = EventTerm(basic_event.reset_root_states, mode="reset", cfg={"random_vel_range": 0.5})
     random_pd = EventTerm(basic_event.random_PD_gain, mode="reset")
     random_motor = EventTerm(basic_event.random_motor_strength, mode="reset")
     random_pos = EventTerm(basic_event.random_motor_offset, mode="reset", cfg={"offset": [-0.1, 0.1]})
     random_coulomb_friction = EventTerm(basic_event.random_coulomb_friction, mode="reset", cfg={"range": [0.0001, 2.0]})
-    # push_vel = EventTerm(basic_event.random_changing_base_vel, mode="interval", interval={"global":15.}, cfg={"max":1.0})
+    push_vel = EventTerm(basic_event.random_changing_base_vel, mode="interval", interval={"global": 15.},
+                         cfg={"max": 1.0})
+
 
 class Termination:
     time_out = TerminationTerm(basic_termination.time_out, time_out=True)
@@ -172,19 +182,19 @@ class Action:
     simulate_dt_is_too_short = True
     randomize_coulomb_friction = True
     num_actions = 18
-    action_scale = 0.5
-    hip_action_scale = 0.25
+    action_scale = 1.0
+    hip_action_scale = 1.0
     scale = np.ones(num_actions, dtype=np.float32) * action_scale  # action scale
     scale[[0, 3, 6, 9, 12, 15]] *= hip_action_scale
     actions_scale = ActionScaleTerm(scale, 10.0)
-    action_compute = ActionComputeTerm(control_type="P", kp=30.0, kd=0.85, lag=6)
+    action_compute = ActionComputeTerm(control_type="P", kp=35.0, kd=0.8, lag=6)
 
 
 class Command:
     cmd = CommandTerm(vel3_command.dim, vel3_command.resample, vel3_command.fixed_reset, cfg={
         "interval": 15,
-        "command_range_x": [-1, 1],
-        "command_range_y": [-1, 1],
+        "command_range_x": [-1.0, 1.0],
+        "command_range_y": [-0.6, 0.6],
         "command_range_yaw": [-1.0, 1.0]
     })
 

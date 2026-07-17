@@ -89,6 +89,7 @@ class RewardManager:
         else:
             self._reward_buf, self._episode_sums = self.computefunc(self.sim_data, self.robot_data, self.terms)
 
+        self._reward_buf = torch.clip(self._reward_buf[:], min=0.)
         return self._reward_buf
 
     def reset(self, env_ids) -> Dict[str, torch.Tensor]:

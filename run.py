@@ -1,19 +1,18 @@
 # state_estimation_type = ["base_height", "base_lin_vel"]
 state_estimation_type = [
     # "none"
-    # "base_force",
-    # "base_height",
+    "base_force",
+    "base_height",
     "base_lin_vel",
-    # "calf_angular_velocity",
-    # "calf_force",
-    # "calf_linear_velocity",
-    # "calf_position",
-    # "foot_angular_velocity",
-    # "foot_force",
-    # "foot_linear_velocity",
-    # "foot_position"
+    "calf_angular_velocity",
+    "calf_force",
+    "calf_linear_velocity",
+    "calf_position",
+    "foot_angular_velocity",
+    "foot_force",
+    "foot_linear_velocity",
+    "foot_position"
 ]
-# state_estimation_type = ["base_height"]
 import os
 from datetime import datetime
 from rl2_legged_gym.rl_env import ManagerBasedRLEnv, ManagerBasedRLEnvCfg
@@ -65,11 +64,11 @@ def play(args, path, env_cfg: ManagerBasedRLEnvCfg, train_cfg):
 if __name__ == '__main__':
     # change below lines for your own env
     from DreamWaQ.training_config import RunnerCfg, HexRunnerCfg
-    from rl2_legged_gym.envs import base_cfg, ostrich_cfg, hex_cfg
+    from rl2_legged_gym.envs import base_cfg, hex_cfg
 
     train_cfg = HexRunnerCfg()
     env_cfg: ManagerBasedRLEnvCfg = hex_cfg
-    path = "logs/debug_3_3/Mar16_14-52-17_HexMini/model_1800.pt"
+    path = "logs/debug/Mar26_08-57-12_HexMini/model_100.pt"
     # change up lines for your own env
 
     args, env_cfg, train_cfg = prepare_args(env_cfg, train_cfg)

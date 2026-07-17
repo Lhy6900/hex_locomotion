@@ -85,6 +85,7 @@ class ManagerBasedRLEnv:
         self.dof_state = gymtorch.wrap_tensor(dof_state_tensor)
         self.dof_pos = self.dof_state.view(self.sim_data.num_envs, self.sim_data.num_dofs, 2)[..., 0]
         self.dof_vel = self.dof_state.view(self.sim_data.num_envs, self.sim_data.num_dofs, 2)[..., 1]
+        self.base_pos = self.root_state[:, 0:3]
         self.base_quat = self.root_state[:, 3:7]
         self.contact_force = gymtorch.wrap_tensor(net_contact_force).view(self.sim_data.num_envs, -1,
                                                                           3)  # shape: num_envs, num_bodies, xyz axis
