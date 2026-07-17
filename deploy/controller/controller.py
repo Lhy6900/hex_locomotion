@@ -1,0 +1,130 @@
+import warnings
+import numpy as np
+from .gamepad_pygame import Gamepad
+import time
+from pathlib import Path
+from config.hex_config import Config
+
+
+class BaseController:
+    def __init__(self, cfg: Config) -> None:
+        self.cfg = cfg
+        if self.cfg.is_real:
+            from interface.hex import Hex
+        else:
+            from interface.mujoco_sim import Hex
+
+        self._robot = Hex(self.cfg)
+        self.obs = np.zeros(self.cfg.num_obs)
+        self.obs_his = np.zeros((self.cfg.num_obs_his, 63))
+        self.policy_output = np.zeros(18)
+        self.action = np.zeros(18)
+        self.dt = self.cfg.dt * self.cfg.decimation
+        self.init_pos = self.cfg.sim.init_pos
+        self.default_pos = self.cfg.default_pos
+
+        if not self.cfg.fixed_command:
+            try:
+                self.gp = Gamepad(self.cfg.gamepad)
+            except:
+                self.cfg.fixed_command = True
+                warnings.warn("Gamepad Not Found, Using Fixed Default Command !")
+
+    def load_policy(self, *args):
+        raise NotImplementedError
+
+    def processing_observation(self, *args):
+        """rearrange the sequence and scale the obs"""
+        raise NotImplementedError
+
+    def processing_action(self, *args):
+        """scale and check the motor_command"""
+        raise NotImplementedError
+
+    def run(self):
+        """from init to standing to running to stopping"""
+        self.stand_up()
+        while True:
+            self.step(self.cfg.kp, self.cfg.kd, self.action)
+
+            np.savez(f"./data/temp_log_gamepad.npz", **self._robot.logger)
+            if not self.cfg.fixed_command and self.gp.b_pressed:
+                break
+            if not self.cfg.fixed_command and self.gp.a_pressed:
+                self.stand_down()
+                break
+
+        self._robot.stop()
+        self.gp.disable()
+
+        print("saving data...")
+        nowtime = time.strftime("%Y-%m-%d-%H-%M-%S", time.localtime())
+        if not Path(f'./data/').exists():
+            Path('./data/').mkdir()
+        np.savez(f"./data/{nowtime}.npz", **self._robot.logger)
+
+        print("logs saving over!")
+
+    def step(self, kp, kd, motor_cmd):
+        self._robot.set_motor_command(kp, kd, motor_cmd)
+        self._robot.step()
+        self.obs = self.processing_observation(
+            np.array(self._robot.base_ang_vel),
+            np.array(self._robot.projected_gravity),
+            self.get_gamepad_command(),
+            np.array(self._robot.dof_pos),
+            np.array(self._robot.dof_vel),
+            self.policy_output
+        )
+        self.policy_output = self.load_policy(self.obs)
+        self.action = self.processing_action(self.policy_output)
+
+    def stand_up(self):
+        stand_time = 3
+        wait_time = 3
+        self._robot.set_motor_command(0.0, 0.0, np.zeros(18))
+        self._robot.step()
+        current_joint_angle = np.array(self._robot.dof_pos)
+
+        for t in np.arange(0, stand_time, self.dt):
+            if not self.cfg.fixed_command and self.gp.b_pressed:
+                self._robot.stop()
+                raise Exception("Emergency Stop!")
+
+            blend_ratio = min(t / stand_time, 1)
+            action = blend_ratio * self.default_pos + (1 - blend_ratio) * current_joint_angle
+
+            self.step(self.cfg.stand_kp, self.cfg.stand_kd, action)
+            self.policy_output = np.zeros(18)
+
+        for _ in np.arange(0, wait_time, self.dt):
+            if not self.cfg.fixed_command and self.gp.b_pressed:
+                self._robot.stop()
+                raise Exception("Emergency Stop!")
+
+            self.step(self.cfg.stand_kp, self.cfg.stand_kd, self.default_pos)  # 稳定在default position
+            self.policy_output = np.zeros(18)
+
+    def stand_down(self):
+        stand_time = 3
+        self._robot.set_motor_command(0.0, 0.0, np.zeros(18))
+        self._robot.step()
+        current_joint_angle = np.array(self._robot.dof_pos)
+
+        for t in np.arange(0, stand_time, self.dt):
+            if not self.cfg.fixed_command and self.gp.b_pressed:
+                self._robot.stop()
+                raise Exception("Emergency Stop!")
+
+            blend_ratio = min(t / stand_time, 1)
+            action = blend_ratio * self.init_pos + (1 - blend_ratio) * current_joint_angle
+
+            self.step(self.cfg.stand_kp, self.cfg.stand_kd, action)
+            self.policy_output = np.zeros(18)
+
+    def get_gamepad_command(self):
+        if not self.cfg.fixed_command:
+            self.gp.update()
+            return np.array([self.gp.vel_x, self.gp.vel_y, self.gp.vel_yaw])
+        else:
+            return self.cfg.command
