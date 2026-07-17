@@ -1,0 +1,20 @@
+# Generated training state
+logs/
+runs/
+wandb/
+events.out.tfevents*
+
+# Local environments and caches
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.idea/
+.vscode/
+.DS_Store
+
+# Build products and recorded deployment samples
+build/
+dist/
+hex_deploy/data/*.npz
