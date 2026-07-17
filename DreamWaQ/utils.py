@@ -1,3 +1,4 @@
+import cv2
 import torch.nn as nn
 import torch
 from torch.distributions import Normal
@@ -5,6 +6,7 @@ from abc import ABC, abstractmethod
 from typing import Tuple, Union
 import json
 import numpy as np
+
 
 # minimal interface of the environment
 
@@ -185,7 +187,7 @@ class SquashedGaussian(nn.Module):
 
         unsquashed_values_tanhd = torch.tanh(unsquashed_actions)
         log_prob = actions_log_prob - torch.sum(
-            torch.log(1 - unsquashed_values_tanhd**2 + SMALL_NUMBER), dim=-1
+            torch.log(1 - unsquashed_values_tanhd ** 2 + SMALL_NUMBER), dim=-1
         )
         self.last_log_prob = log_prob
         return log_prob
@@ -198,7 +200,7 @@ class SquashedGaussian(nn.Module):
         # From -inf, inf
         # Returned values are within [low, high] (including `low` and `high`).
         squashed = ((torch.tanh(raw_values) + 1.0) / 2.0) * (
-            self.high - self.low
+                self.high - self.low
         ) + self.low
         return torch.clamp(squashed, self.low, self.high)
 
@@ -245,7 +247,7 @@ class VecEnv(ABC):
 
     @abstractmethod
     def step(
-        self, actions: torch.Tensor
+            self, actions: torch.Tensor
     ) -> Tuple[
         torch.Tensor, Union[torch.Tensor, None], torch.Tensor, torch.Tensor, dict
     ]:
@@ -373,7 +375,7 @@ class RunningMeanStd(object):
         self.update_from_moments(batch_mean, batch_var, batch_count)
 
     def update_from_moments(
-        self, batch_mean: np.ndarray, batch_var: np.ndarray, batch_count: int
+            self, batch_mean: np.ndarray, batch_var: np.ndarray, batch_count: int
     ) -> None:
         delta = batch_mean - self.mean
         tot_count = self.count + batch_count
@@ -382,9 +384,9 @@ class RunningMeanStd(object):
         m_a = self.var * self.count
         m_b = batch_var * batch_count
         m_2 = (
-            m_a
-            + m_b
-            + np.square(delta) * self.count * batch_count / (self.count + batch_count)
+                m_a
+                + m_b
+                + np.square(delta) * self.count * batch_count / (self.count + batch_count)
         )
         new_var = m_2 / (self.count + batch_count)
 
@@ -426,7 +428,7 @@ class Normalizer(RunningMeanStd):
         )
 
         for expert_batch, policy_batch in zip(
-            expert_data_generator, policy_data_generator
+                expert_data_generator, policy_data_generator
         ):
             self.update(
                 torch.vstack(tuple(policy_batch) + tuple(expert_batch)).cpu().numpy()
@@ -498,3 +500,20 @@ def unpad_trajectories(trajectories, masks):
         .view(-1, trajectories.shape[0], trajectories.shape[-1])
         .transpose(1, 0)
     )
+
+
+def show_depth_maps(depth_map1, depth_map2, title="Depth Maps"):
+    # 归一化并伪彩色处理第一张图
+    normed1 = cv2.normalize(depth_map1, None, 0, 255, cv2.NORM_MINMAX)
+    colored1 = cv2.applyColorMap(normed1.astype(np.uint8), cv2.COLORMAP_PLASMA)
+
+    # 归一化并伪彩色处理第二张图
+    normed2 = cv2.normalize(depth_map2, None, 0, 255, cv2.NORM_MINMAX)
+    colored2 = cv2.applyColorMap(normed2.astype(np.uint8), cv2.COLORMAP_PLASMA)
+
+    # 水平拼接图像
+    combined = cv2.hconcat([colored1, colored2])
+
+    # 显示拼接后的图像
+    cv2.imshow(title, combined)
+    cv2.waitKey(1)

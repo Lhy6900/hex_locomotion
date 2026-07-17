@@ -1,9 +1,10 @@
 import math
+
 import torch.nn as nn
 import torch
-import numpy as np
 from torch.distributions import Normal
 from torch.nn import functional
+from DreamWaQ.modules.cbp_linear import CBPLinear
 
 
 class VAE(nn.Module):
@@ -229,6 +230,25 @@ class SensorSimulator(nn.Module):
                 )
             else:
                 # 1. use mlp as base encoder
+                # self.lr1 = nn.Linear(self.num_history * self.hidden_dims, self.hidden_dims)
+                # self.lr2 = nn.Linear(self.hidden_dims, self.num_history * self.hidden_dims)
+                # self.act = nn.ELU()
+                # self.cbp_lr = CBPLinear(
+                #     in_layer=self.lr1,
+                #     out_layer=self.lr2,
+                #     replacement_rate=1e-5,
+                #     maturity_threshold=100,
+                #     init="default"
+                # )
+                #
+                # self.encoder = nn.Sequential(
+                #     self.lr1,
+                #     self.act,
+                #     self.cbp_lr,
+                #     self.lr2,
+                #     self.act,
+                # )
+
                 self.encoder = nn.Sequential(
                     nn.Linear(self.num_history * self.hidden_dims, self.hidden_dims),
                     nn.ELU(),
@@ -305,6 +325,12 @@ class SensorSimulator(nn.Module):
                 out_features=w_max_pooling * h_max_pooling,
             )
 
+            self.predict_max_pooling = nn.MaxPool2d(
+                kernel_size=(3, 3),
+                stride=(1, 1),
+                padding=(1, 1)
+            )
+
         self.criterion = nn.MSELoss(reduction="none")
 
     def forward(self, obs_history, depth_img_buffer, inference=False, compute_loss=False):
@@ -358,14 +384,19 @@ class SensorSimulator(nn.Module):
         # depth image feature extraction
         if self.depth_img_size:
             depth_img_hidden = self.cnn(depth_img_buffer)
+            # show_depth_maps(depth_img_hidden[10].cpu().squeeze().detach().numpy(), depth_img_hidden[10].cpu().squeeze().detach().numpy())
+
             depth_img_hidden = self.max_pooling(depth_img_hidden)  # B, 1, H, W
 
             B, C, H, W = depth_img_hidden.shape
             depth_img_reconstructed = self.depth_img_reconstructor(hidden_infs).reshape(B, C, H, W)
+            depth_img_reconstructed = self.predict_max_pooling(depth_img_reconstructed) # max_pooling -> prior
 
             depth_img_concat = torch.cat([depth_img_hidden, depth_img_reconstructed], dim=1)
 
             depth_img_fusion, indices = torch.max(depth_img_concat, dim=1)  # 粗暴取max
+
+            # show_depth_maps(depth_img_hidden[10].cpu().squeeze().detach().numpy(), depth_img_reconstructed[10].cpu().squeeze().detach().numpy())
 
             if compute_loss:
                 return predictions, depth_img_reconstructed, depth_img_hidden
@@ -499,11 +530,21 @@ class Expert(nn.Module):
         super(Expert, self).__init__()
         self.fc1 = nn.Linear(input_size, hidden_size)
         self.fc2 = nn.Linear(hidden_size, output_size)
+
+        self.cbp = CBPLinear(
+            in_layer=self.fc1,
+            out_layer=self.fc2,
+            replacement_rate=1e-5,
+            maturity_threshold=100,
+            init="default"
+        )
+
         self.relu = nn.ReLU()
 
     def forward(self, x):
         out = self.fc1(x)
         out = self.relu(out)
+        out = self.cbp(out)
         out = self.fc2(out)
         return out
 

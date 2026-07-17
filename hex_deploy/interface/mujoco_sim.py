@@ -46,7 +46,7 @@ class Hex:
         self._base_ang_vel = np.zeros(3)
         self._base_lin_vel = np.zeros(3)
         self._base_quat = np.zeros(4)
-        self._depth_img_buffer = np.zeros([self.depth_img_buffer_len, img_size[0], img_size[1]])
+        self._depth_img_buffer = np.zeros([self.depth_img_buffer_len, img_size[0], img_size[1]]) - 0.5
         self._last_step_time = time.time()
 
         self.num_lag = self.cfg.sim.send_recv_lag
@@ -90,13 +90,19 @@ class Hex:
         self.logger.log('cmd', self.gamepad_cmd)
 
     def reset(self):
-        # self.data.qpos[0:3] = np.array([0, 0, 0.10])  # 起始的x-y-z
+        # self.data.qpos[0:3] = np.array([0, 20, 0.10])  # 起始的x-y-z
         # self.data.qpos[3:7] = np.array([1, 0, 0, 0])
         self.data.qpos[7:] = self.init_pos  # 蹲着的关节位置
         self.data.qvel[:] = np.zeros(24)
         for i in range(100):
             self.command = self.init_pos
             self.step()
+
+    def wake_up(self):
+        self.data.qpos[0:3] = np.array([0, 20, 0.35])
+        self.data.qpos[3:7] = np.array([1, 0, 0, 0])
+        self.data.qpos[7:] = self.cfg.default_pos
+        self.data.qvel[:] = np.zeros(24)
 
     @property
     def dof_pos(self) -> np.ndarray:

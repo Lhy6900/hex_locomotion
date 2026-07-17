@@ -82,6 +82,8 @@ class BaseController:
             if (not self.cfg.fixed_command) and self.gp.connected and self.gp.a_pressed:
                 self.stand_down()
                 break
+            if (not self.cfg.fixed_command) and self.gp.connected and self.gp.x_pressed and not self.cfg.is_real:
+                self._robot.wake_up()
 
         self._robot.stop()
 

@@ -311,7 +311,8 @@ class HexPPO(PPO):
         self.device = device
 
         self.optimizer = optim.Adam(
-            self.actor_critic.parameters(), lr=self.cfg.algorithm.learning_rate
+            self.actor_critic.parameters(),
+            lr=self.cfg.algorithm.learning_rate,
         )
 
         self.transition = HexRolloutStorage.Transition()

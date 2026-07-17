@@ -90,7 +90,8 @@ class Reward:
     # constrains on DOF
     dof_acc = RewardTerm(basic_reward.dof_acc, -2.5e-7)  # penalize dof accelerations
     action_rate = RewardTerm(basic_reward.action_rate, -0.5e-2)  # penalize changes in actions
-    # dof_vel = RewardTerm(basic_reward.dof_vel, -1e-4)
+    dof_vel = RewardTerm(basic_reward.dof_vel, -1e-5)
+    stumble = RewardTerm(basic_reward.stumble, -1e-3)
     action_smoothness_1 = RewardTerm(hex_reward.reward_action_smoothness_1, -1e-4)  # 1-order smoothness
     stand_still = RewardTerm(basic_reward.stand_still, -1e-3)
 
@@ -158,6 +159,7 @@ class Observation:
     # vision
     depth_img = ObservationGroup(img)
 
+    # 还会有估计量的真值
     privileged_obs = ObservationGroup(
         privileged_com_displacement,
         privileged_lin_vel,

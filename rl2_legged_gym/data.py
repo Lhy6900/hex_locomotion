@@ -69,8 +69,9 @@ class SimData:
         num_rows = 10  # number of terrain rows (levels)
         num_cols = 20  # number of terrain cols (types)
         # terrain types: [smooth slope, rough slope, stairs up, stairs down, discrete]
+        # 修改地形种类和出现概率
         terrain_proportions = [0.1, 0.1, 0.35, 0.25, 0.2]
-        # terrain_proportions = [0.1, 0.1, 0.20, 0.20, 0.15, 0.10, 0.10, 0.05]
+        # terrain_proportions = [0.1, 0.1, 0.25, 0.25, 0.15, 0.05, 0.05, 0.05]
         # # trimesh only:
         slope_treshold = 0.75  # slopes above this threshold will be corrected to vertical surfaces
 

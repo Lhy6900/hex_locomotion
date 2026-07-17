@@ -4,13 +4,20 @@ import numpy as np
 class Config:
     is_real = False  # real robot or not
     fixed_command = False  # True 则不使用手柄，使用下面的固定命令 False 使用手柄
-    command = [0.4, 0, 0]
+    command = [0.0, 0, 0]
     # model_path = "./models/no_visual_no_dof_vel_no_pay_load/Apr12_14-30-04_HexMini/model_20000.pt"
-    model_path = "./models/visual/Apr12_14-29-26_HexMini/model_20000.pt"
+    # model_path = "./models/visual/Apr12_14-29-26_HexMini/model_20000.pt"
     # model_path = "./models/visual_pay_load/Apr12_14-28-59_HexMini/model_20000.pt"
+    model_path = "./models/visual_58_32_32_min_0.3/Apr14_23-25-13_HexMini/model_19500.pt"
+    # model_path = "./models/terrain_1.3_speed_up_2/Apr18_16-42-09_HexMini/model_36500.pt"
+    # model_path = "./models/visual_58_32_32_min_0.3/Apr17_14-50-42_HexMini/model_50000.pt"
+    # model_path = "/Users/yangxuekang/PycharmProjects/rl2_legged_gym/logs/aga_dof_vel_no_vision/Apr20_16-06-45_HexMini/model_20000.pt"
+    # model_path = "/Users/yangxuekang/PycharmProjects/rl2_legged_gym/logs/aga_max_dof_vel_vision/Apr20_16-07-33_HexMini/model_17500.pt"
+    # model_path = "/Users/yangxuekang/PycharmProjects/rl2_legged_gym/logs/aga_dof_vel_vision/Apr20_16-07-17_HexMini/model_18000.pt"
+
 
     use_depth_img = True
-    # please make sure that: policy dt = mujoco_dt * mujoco_decimation,
+    # TODO please make sure that: policy dt = mujoco_dt * mujoco_decimation,
     mujoco_dt = 0.005
     mujoco_decimation = 4
 

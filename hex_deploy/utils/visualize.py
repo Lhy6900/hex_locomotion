@@ -9,6 +9,8 @@
 @License :   (C)Copyright 2023
 @Desc    :   None
 '''
+import os
+
 import matplotlib.pyplot as plt
 import numpy as np
 import matplotlib.gridspec as gridspec
@@ -292,9 +294,40 @@ def hex_visualize_all(path, exp_name):
     plt.show()
 
 
+def visualize_model_weights(model, step=None, save_dir=None, prefix=""):
+    """
+    可视化 PyTorch 模型每一层的权重分布（类似 wandb.watch）
+
+    Args:
+        model: PyTorch 的 nn.Module
+        step: 当前训练步数，用于保存图像时命名
+        save_dir: 如果指定，则保存所有图片到该目录下
+        prefix: 图片文件名的前缀
+    """
+    for name, param in model.named_parameters():
+        if param.requires_grad:
+            data = param.detach().cpu().flatten().numpy()
+            plt.figure(figsize=(6, 4))
+            plt.hist(data, bins=100, alpha=0.75)
+            plt.title(f"{name} | mean={data.mean():.4f}, std={data.std():.4f}")
+            plt.xlabel("Weight value")
+            plt.ylabel("Frequency")
+            plt.grid(True)
+
+            if save_dir:
+                os.makedirs(save_dir, exist_ok=True)
+                step_str = f"_step{step}" if step is not None else ""
+                filename = os.path.join(save_dir, f"{prefix}{name.replace('.', '_')}{step_str}.png")
+                plt.savefig(filename)
+                plt.close()
+            else:
+                plt.show()
+
+
 if __name__ == '__main__':
     # hex_visualize_all(path="/Users/yangxuekang/PycharmProjects/rl2_legged_gym/deploy/data/2025-04-03-13-26-06.npz", exp_name="model_20000_map_state_true_and_estimation_old_3_3_no_pos")
     # hex_visualize_all(path="/Users/yangxuekang/PycharmProjects/rl2_legged_gym/deploy/data/2025-04-03-13-26-06.npz", exp_name="2025-04-03-13-26-06 model_20000_map_state_true_and_estimation_old_3_3_no_pos")
-    hex_visualize_all(path="/hex_deploy/data/2025-04-03-13-33-52.npz", exp_name="2025-04-03-13-33-52 model_20000_map_state_true_and_estimation_old_3_3_no_pos")
+    hex_visualize_all(path="/hex_deploy/data/2025-04-03-13-33-52.npz",
+                      exp_name="2025-04-03-13-33-52 model_20000_map_state_true_and_estimation_old_3_3_no_pos")
     # visualize_all("/Users/yangxuekang/PycharmProjects/rl2_legged_gym/deploy/data/nianqiankp20kd0.75.npz")
     # plot_action("/Users/yangxuekang/PycharmProjects/rl2_legged_gym/deploy/data/kp20_kd0.75.npz")

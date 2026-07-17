@@ -1,7 +1,10 @@
+import cv2
+import numpy as np
 import torch
 import torch.nn as nn
 from torch.distributions import Normal
 
+from .cbp_linear import CBPLinear
 from .state_estimator import VAE, SensorSimulator
 
 
@@ -237,8 +240,46 @@ def extract_from_tensor(all_states_tensor, states_to_estimate, index_dict):
     return states_to_estimate_tensor
 
 
+class CBPActor(nn.Module):
+    def __init__(
+            self, input_size, output_size, activation, hidden_dims=[512, 256, 128]
+    ):
+        super().__init__()
+        self.input_size = input_size
+        self.output_size = output_size
+        self.activation = activation
+
+        self.input_layer = nn.Linear(self.input_size, hidden_dims[0])
+        self.hidden_layer_1 = nn.Linear(hidden_dims[0], hidden_dims[1])
+        self.hidden_layer_2 = nn.Linear(hidden_dims[1], hidden_dims[2])
+        self.output_layer = nn.Linear(hidden_dims[-1], self.output_size)
+
+        self.cbp_hidden_layer_1 = CBPLinear(
+            in_layer=self.hidden_layer_1,
+            out_layer=self.hidden_layer_2,
+            replacement_rate=1e-3,
+            maturity_threshold=100,
+            init="default"
+        )
+
+        self.cbp_hidden_layer_2 = CBPLinear(
+            in_layer=self.hidden_layer_2,
+            out_layer=self.output_layer,
+            replacement_rate=1e-3,
+            maturity_threshold=100,
+            init="default"
+        )
+
+    def forward(self, inputs):  # input -> build-in name
+        inputs = self.input_layer(inputs)
+        inputs = self.cbp_hidden_layer_1(self.activation(self.hidden_layer_1(inputs)))
+        inputs = self.cbp_hidden_layer_2(self.activation(self.hidden_layer_2(inputs)))
+        inputs = self.output_layer(inputs)
+        return inputs
+
+
 class ActorCriticWithSensorSimulator(ActorCritic):
-    # Do not call the parent class’s constructor.
+    # Do not call the parent class's constructor.
     def __init__(self, num_obs, num_privileged_obs, num_actions, num_history, activation, actor_hidden_dims,
                  critic_hidden_dims, state_estimation_type, use_depth_img=False, num_latent=16, init_noise_std=1.0):
         super().__init__(num_obs, num_privileged_obs, num_latent)
@@ -365,7 +406,6 @@ class ActorCriticWithSensorSimulator(ActorCritic):
                     obs_dict["depth_img"],
                     inference=False
                 )
-
                 obs = torch.cat([obs, state_estimation], dim=1)  # sequence -> state_estimation_type
 
         action_mean = self.actor(obs)
